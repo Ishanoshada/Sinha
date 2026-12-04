@@ -255,11 +255,35 @@ Measured by the structural analysis suite (note: these are internal design/metri
 
 Import supported public APIs from `sinha` (or from the corresponding subpackages).
 
+## Examples
+
+Runnable sample applications and REST API demos are in [`examples/`](examples/README.md):
+
+- [`01_login_auth_system.py`](examples/01_login_auth_system.py): Salted ROMix password auth, strength checks, and MAC session tokens
+- [`02_banking_ledger_encryption.py`](examples/02_banking_ledger_encryption.py): Encrypted banking transaction vault with hash-chained blocks and MAC integrity
+- [`03_secure_file_vault_and_recovery.py`](examples/03_secure_file_vault_and_recovery.py): Binary file encryption and `GF(2^6)` single-letter typo recovery on key backups
+- [`04_webhook_and_document_search.py`](examples/04_webhook_and_document_search.py): Replay-safe webhook signing and `SinhaRoll` sharding / Sinhala text search
+- [`05_sealed_secrets_and_kdf_calibration.py`](examples/05_sealed_secrets_and_kdf_calibration.py): Key, Password, and Dual modes, `xof` subkeys, and `calibrate()`
+- [`06_api_all_endpoints_demo.py`](examples/06_api_all_endpoints_demo.py): Full REST API client calling all 27 endpoints on [sinha.ishanoshada.com](https://sinha.ishanoshada.com/)
+- [`07_api_banking_login_workflow.py`](examples/07_api_banking_login_workflow.py): End-to-end remote auth, encrypted transfer, and statement file workflow via the API
+
 ## Tests
 
 ```shell
 python -m pytest tests/ -v
 ```
+
+## Open Cryptanalysis Challenge
+
+Think you can crack `SinhaPerm`, recover a key, forge a 128-bit AEAD / MAC tag, or collide `sinha_hash` faster than brute force? Please try - `Sinha` loves bold challengers until the math proves otherwise.
+
+Start with the built-in attack walkthrough in [`crack-try/crack_attempt_demo.py`](crack-try/crack_attempt_demo.py):
+
+```shell
+python crack-try/crack_attempt_demo.py
+```
+
+If you manage to break any part of the algorithm or spot a cryptanalytic flaw, send a short PoC or write-up to **[ishan.kodithuwakku.official@gmail.com](mailto:ishan.kodithuwakku.official@gmail.com)**.
 
 ## Credits
 
