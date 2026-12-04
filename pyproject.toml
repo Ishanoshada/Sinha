@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sinha"
+name = "Sinha"
 version = "1.0.0"
 description = "Experimental Sinhala-encoded cryptographic toolkit"
 readme = "README.md"
