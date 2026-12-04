@@ -1,0 +1,91 @@
+"""Duplex AEAD wrap, Padme length bucketing, and key/password secret helpers."""
+
+import struct
+
+from ..core import RATE, _p, _xor_into, xof
+from ..encoding import _parse_key
+from ..kdf import MAX_LOGN, MAX_PASSES, MIN_LOGN, WeakPasswordError, derive_key, estimate_entropy
+
+LABEL = b"SINHA3.1"
+MIN_BITS = 64
+MIN_PAYLOAD = 64
+_IV = b"SINHA-WRAP-v2\x00\x00\x00"
+
+
+def _wrap(key, nonce, ad, data, decrypt):
+    state = bytearray(nonce + key + _IV)
+    _p(state)
+    _xor_into(state, 32, key)
+    ad = ad + b"\x80"
+    ad += b"\x00" * (-len(ad) % RATE)
+    for i in range(0, len(ad), RATE):
+        _xor_into(state, 0, ad[i:i + RATE])
+        _p(state)
+    state[63] ^= 1
+    out = bytearray()
+    full = len(data) - len(data) % RATE
+    for i in range(0, full, RATE):
+        block = data[i:i + RATE]
+        keystream = state[:RATE]
+        encrypted = bytes(a ^ b for a, b in zip(block, keystream))
+        out += encrypted
+        state[:RATE] = block if decrypt else encrypted
+        _p(state)
+    tail = data[full:]
+    size = len(tail)
+    encrypted = bytes(a ^ b for a, b in zip(tail, state[:size]))
+    out += encrypted
+    state[:size] = tail if decrypt else encrypted
+    state[size] ^= 0x80
+    _xor_into(state, 16, key)
+    _p(state)
+    tag = bytes(a ^ b for a, b in zip(state[48:64], key[16:32]))
+    return bytes(out), tag
+
+
+def _padme(length):
+    if length < 2:
+        return length
+    exponent = length.bit_length() - 1
+    significant = exponent.bit_length()
+    mask = (1 << (exponent - significant)) - 1
+    return (length + mask) & ~mask
+
+
+def _payload_len(plaintext_length):
+    payload = max(MIN_PAYLOAD, _padme(4 + plaintext_length))
+    return payload + (-payload % 3)
+
+
+def _check_cost(password, logn, passes, unsafe_low_cost):
+    if password is None:
+        return
+    minimum = 8 if unsafe_low_cost else MIN_LOGN
+    if not (minimum <= logn <= MAX_LOGN and 1 <= passes <= MAX_PASSES):
+        raise ValueError(
+            f"KDF cost පරාසයෙන් පිටත: logn {minimum}..{MAX_LOGN}, passes 1..{MAX_PASSES} "
+            "(floor සඳහා unsafe_low_cost=True tests වලට පමණි)"
+        )
+
+
+def _secret(password, key, salt, logn, passes, enforce, allow_weak):
+    if password is None and key is None:
+        raise ValueError("password හෝ key (හෝ දෙකම) දෙන්න")
+    keyfile = _parse_key(key) if key is not None else None
+    if password is None:
+        return keyfile
+    if keyfile is None and enforce and not allow_weak:
+        bits = estimate_entropy(password)
+        if bits < MIN_BITS:
+            raise WeakPasswordError(
+                f"Password එක දුර්වලයි (≈{bits:.0f} bits < {MIN_BITS}). "
+                "generate_passphrase() හෝ key mode / dual mode (key= ද දෙන්න)."
+            )
+    derived = derive_key(password.encode("utf-8"), salt, logn, passes)
+    return derived if keyfile is None else xof(derived + keyfile, 32, 7)
+
+
+def _ad(password, key, logn, passes, salt, nonce):
+    mode = (password is not None) + 2 * (key is not None)
+    cost_log, cost_passes = (logn, passes) if password is not None else (0, 0)
+    return LABEL + bytes([mode, cost_log, cost_passes]) + salt + nonce

@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 840" width="1160" height="840" role="img" aria-labelledby="title desc">
+  <title id="title">Sinha v1.0.0 Package Architecture and Cryptographic Algorithms</title>
+  <desc id="desc">Diagram showing the sinha package subpackages (core, encoding, kdf, cipher, hashing), algorithm pipelines, sponge domains, and AEAD wire format.</desc>
+
+  <defs>
+    <style>
+      .bg { fill: #0b1120; }
+      .panel { fill: #111827; stroke: #334155; stroke-width: 1.5; rx: 12; }
+      .card-core { fill: #172033; stroke: #38bdf8; stroke-width: 1.5; rx: 10; }
+      .card-kdf { fill: #1b1c30; stroke: #a78bfa; stroke-width: 1.5; rx: 10; }
+      .card-cipher { fill: #17252b; stroke: #34d399; stroke-width: 1.5; rx: 10; }
+      .card-hash { fill: #261d1b; stroke: #fb923c; stroke-width: 1.5; rx: 10; }
+      .card-enc { fill: #24192b; stroke: #f472b6; stroke-width: 1.5; rx: 10; }
+      .pill { fill: #0f172a; stroke: #475569; stroke-width: 1; rx: 6; }
+      .title { font: 700 24px 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #f8fafc; }
+      .subtitle { font: 400 13px 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #94a3b8; }
+      .sec-title { font: 700 14px 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #f1f5f9; }
+      .mod-tag { font: 600 11px 'Consolas', 'Courier New', monospace; fill: #7dd3fc; }
+      .tag-kdf { fill: #c4b5fd; }
+      .tag-cipher { fill: #6ee7b7; }
+      .tag-hash { fill: #fdba74; }
+      .tag-enc { fill: #f9a8d4; }
+      .body { font: 400 12px 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #cbd5e1; }
+      .mono { font: 500 11.5px 'Consolas', 'Courier New', monospace; fill: #e2e8f0; }
+      .muted { font: 400 11px 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #94a3b8; }
+      .arrow { stroke: #64748b; stroke-width: 1.8; fill: none; marker-end: url(#arrowhead); }
+      .arrow-cipher { stroke: #34d399; stroke-width: 1.8; fill: none; marker-end: url(#arrowhead-green); }
+      .arrow-kdf { stroke: #a78bfa; stroke-width: 1.8; fill: none; marker-end: url(#arrowhead-purple); }
+      .arrow-hash { stroke: #fb923c; stroke-width: 1.8; fill: none; marker-end: url(#arrowhead-orange); }
+      .arrow-enc { stroke: #f472b6; stroke-width: 1.8; fill: none; marker-end: url(#arrowhead-pink); }
+    </style>
+
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#64748b" />
+    </marker>
+    <marker id="arrowhead-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#34d399" />
+    </marker>
+    <marker id="arrowhead-purple" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#a78bfa" />
+    </marker>
+    <marker id="arrowhead-orange" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#fb923c" />
+    </marker>
+    <marker id="arrowhead-pink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#f472b6" />
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect class="bg" x="0" y="0" width="1160" height="840" />
+
+  <!-- Header -->
+  <text class="title" x="36" y="44">Sinha v1.0.0 - Package Architecture &amp; Algorithms</text>
+  <text class="subtitle" x="36" y="66">Pure Python stdlib cryptographic research toolkit • 512-bit wide-trail SPN sponge • Sinhala 6-bit encoding</text>
+
+  <!-- Tier 1: Public API Facade -->
+  <rect class="panel" x="36" y="86" width="1088" height="84" />
+  <text class="sec-title" x="56" y="112">Public Package Entrypoint</text>
+  <text class="mod-tag" x="242" y="112">sinha/__init__.py  •  python -m sinha</text>
+
+  <rect class="pill" x="56" y="124" width="235" height="32" />
+  <text class="mono" x="68" y="144">SinhaCipher, encrypt, decrypt</text>
+
+  <rect class="pill" x="305" y="124" width="275" height="32" />
+  <text class="mono" x="317" y="144">SinhaHash, sinha_hash, sinha_mac</text>
+
+  <rect class="pill" x="594" y="124" width="250" height="32" />
+  <text class="mono" x="606" y="144">generate_key, generate_passphrase</text>
+
+  <rect class="pill" x="858" y="124" width="246" height="32" />
+  <text class="mono" x="870" y="144">SinhaRoll, with_check, correct_check</text>
+
+  <!-- Tier 2: Functional Subpackages -->
+  <!-- Column 1: KDF & Passwords -->
+  <rect class="card-kdf" x="36" y="198" width="340" height="236" />
+  <text class="sec-title" x="54" y="224">1. Key Derivation &amp; Passwords</text>
+  <text class="mod-tag tag-kdf" x="54" y="242">sinha.kdf  (romix.py, passwords.py)</text>
+
+  <rect class="pill" x="54" y="256" width="304" height="58" />
+  <text class="body" x="66" y="275" font-weight="600">Password Policy &amp; Passphrases</text>
+  <text class="mono" x="66" y="293">estimate_entropy() ≥ 64 bits (MIN_BITS)</text>
+  <text class="muted" x="66" y="308">generate_passphrase(): ~6.32 bits/syllable</text>
+
+  <rect class="pill" x="54" y="324" width="304" height="94" />
+  <text class="body" x="66" y="343" font-weight="600">ROMix Memory-Hard KDF (derive_key)</text>
+  <text class="mono" x="66" y="361">N = 2^logn blocks × 64B  (MIN_LOGN=20 → 64 MiB)</text>
+  <text class="mono" x="66" y="378">seed = xof(len||pw||salt||logn||passes, 64, dom=5)</text>
+  <text class="mono" x="66" y="395">out  = xof(state || salt, 32, dom=6)</text>
+  <text class="muted" x="66" y="411">calibrate(sec) picks (logn 20..22, passes 1..8)</text>
+
+  <!-- Column 2: Authenticated Encryption -->
+  <rect class="card-cipher" x="396" y="198" width="388" height="236" />
+  <text class="sec-title" x="414" y="224">2. Authenticated Encryption (AEAD)</text>
+  <text class="mod-tag tag-cipher" x="414" y="242">sinha.cipher  (aead.py, api.py)</text>
+
+  <rect class="pill" x="414" y="256" width="352" height="58" />
+  <text class="body" x="426" y="275" font-weight="600">Secret Modes &amp; Padme Padding</text>
+  <text class="mono" x="426" y="293">key | KDF(pw) | xof(kdf + keyfile, 32, dom=7)</text>
+  <text class="muted" x="426" y="308">Padme bucket ≥ 64B, padded to 3-byte boundary</text>
+
+  <rect class="pill" x="414" y="324" width="352" height="94" />
+  <text class="body" x="426" y="343" font-weight="600">Duplex AEAD Wrap (_wrap)</text>
+  <text class="mono" x="426" y="361">init: nonce(16) || key(32) || SINHA-WRAP-v2</text>
+  <text class="mono" x="426" y="378">AD  : SINHA3.1 || mode || logn || passes || salt || nonce</text>
+  <text class="mono" x="426" y="395">tag : state[48:64] ^ key[16:32]  (128-bit MAC)</text>
+  <text class="muted" x="426" y="411">Wire: salt(16) || nonce(16) || ct(P) || tag(16)</text>
+
+  <!-- Column 3: Hashing, MAC & Rolling -->
+  <rect class="card-hash" x="804" y="198" width="320" height="236" />
+  <text class="sec-title" x="822" y="224">3. Hashing, MAC &amp; Rolling</text>
+  <text class="mod-tag tag-hash" x="822" y="242">sinha.hashing  (sponge_hash.py, rolling.py)</text>
+
+  <rect class="pill" x="822" y="256" width="284" height="84" />
+  <text class="body" x="834" y="275" font-weight="600">SinhaHash &amp; MAC (Sponge)</text>
+  <text class="mono" x="834" y="293">sinha_hash (dom=8) → 43 letters (258b)</text>
+  <text class="mono" x="834" y="310">sinha_mac  (dom=9) → 22 letters (132b)</text>
+  <text class="muted" x="834" y="328">NFC normalization • constant-time mac_verify</text>
+
+  <rect class="pill" x="822" y="350" width="284" height="68" />
+  <text class="body" x="834" y="369" font-weight="600">SinhaRoll (Non-cryptographic)</text>
+  <text class="mono" x="834" y="387">Poly hash mod (2^61 - 1), seed via dom=10</text>
+  <text class="muted" x="834" y="405">bucket() (64b Fib) • find_all() Rabin-Karp</text>
+
+  <!-- Arrows from KDF -> Cipher and Tier 2 -> Tier 3 -->
+  <path class="arrow-kdf" d="M 376 340 L 394 340" />
+  <path class="arrow-cipher" d="M 590 434 L 590 460" />
+  <path class="arrow-hash" d="M 964 434 L 964 460" />
+  <path class="arrow-kdf" d="M 206 434 L 206 606" />
+
+  <!-- Tier 3: Encoding & Error Correction -->
+  <rect class="card-enc" x="396" y="462" width="728" height="120" />
+  <text class="sec-title" x="414" y="488">4. Sinhala 6-bit Encoding &amp; Error Correction</text>
+  <text class="mod-tag tag-enc" x="748" y="488">sinha.encoding  (codec.py, checks.py)</text>
+
+  <rect class="pill" x="414" y="502" width="340" height="64" />
+  <text class="body" x="426" y="520" font-weight="600">64-Letter Sinhala Codec</text>
+  <text class="mono" x="426" y="538">3 bytes ↔ 4 Sinhala letters (U+0D85..0DC6, 0DE6..0DEA)</text>
+  <text class="muted" x="426" y="555">generate_key(): 32B + 1B checksum (dom=4) → 44 chars</text>
+
+  <rect class="pill" x="768" y="502" width="338" height="64" />
+  <text class="body" x="780" y="520" font-weight="600">SinhaCheck - GF(2^6) SECDED (x^6 + x + 1)</text>
+  <text class="mono" x="780" y="538">p0 = XOR s_i  |  p1 = XOR α^i · s_i  (2 check chars)</text>
+  <text class="muted" x="780" y="555">Corrects any 1-letter typo (≤63 data chars); detects 2</text>
+
+  <!-- Arrow from Encoding -> Core -->
+  <path class="arrow-enc" d="M 760 582 L 760 606" />
+  <path class="arrow-cipher" d="M 500 582 L 500 606" />
+
+  <!-- Tier 4: Core Cryptographic Foundation -->
+  <rect class="card-core" x="36" y="608" width="1088" height="196" />
+  <text class="sec-title" x="56" y="636">5. Core Mathematical Foundation &amp; Sponge XOF</text>
+  <text class="mod-tag" x="420" y="636">sinha.core  (constants.py, gf.py, permutation.py, sponge.py)</text>
+
+  <!-- Core Box A: GF(2^8) + S-box + MDS -->
+  <rect class="pill" x="56" y="652" width="320" height="134" />
+  <text class="body" x="68" y="673" font-weight="600">GF(2^8) &amp; Wide-Trail Layers</text>
+  <text class="mono" x="68" y="693">Field : x^8 + x^4 + x^3 + x^2 + 1 (0x11D)</text>
+  <text class="mono" x="68" y="712">S-box : A·x^-1 ^ c  (DU=4, NL=112, deg=7)</text>
+  <text class="mono" x="68" y="731">MDS   : 8×8 Cauchy 1/(i ^ (8+j)), branch=9</text>
+  <text class="muted" x="68" y="752">Precomputed T-tables T0..T7 + round</text>
+  <text class="muted" x="68" y="768">constants _RC[0..11]</text>
+
+  <!-- Core Box B: SinhaPerm -->
+  <rect class="pill" x="394" y="652" width="340" height="134" />
+  <text class="body" x="406" y="673" font-weight="600">SinhaPerm - 512-bit 12-Round SPN</text>
+  <text class="mono" x="406" y="693">State : 8 × 64-bit columns (64 bytes)</text>
+  <text class="mono" x="406" y="712">Round : SubBytes + ShiftRows + MixCols + RC</text>
+  <text class="mono" x="406" y="731">Trail : ≥ 81 active S-boxes over 4 rounds</text>
+  <text class="muted" x="406" y="752">Avalanche ~255.6/512 bits; full byte</text>
+  <text class="muted" x="406" y="768">diffusion ~63.8/64 after 12 rounds</text>
+
+  <!-- Core Box C: Sponge XOF -->
+  <rect class="pill" x="752" y="652" width="352" height="134" />
+  <text class="body" x="764" y="673" font-weight="600">Sponge XOF (Rate 128b / Capacity 384b)</text>
+  <text class="mono" x="764" y="693">Init  : state[48:56]=SINHA-v2, dom, RATE=16</text>
+  <text class="mono" x="764" y="712">Pad   : msg || 0x80 || 0x00* (16-byte blocks)</text>
+  <text class="mono" x="764" y="731">Squeeze: out += state[:16]; perm(state)</text>
+  <text class="muted" x="764" y="752">Domains: 4=keychk, 5/6=KDF, 7=dual,</text>
+  <text class="muted" x="764" y="768">8=hash, 9=MAC, 10=roll</text>
+
+  <!-- Internal Core Arrows -->
+  <path class="arrow" d="M 376 719 L 392 719" />
+  <path class="arrow" d="M 734 719 L 750 719" />
+
+  <!-- Footer Note -->
+  <text class="muted" x="36" y="824">Experimental research prototype - zero external runtime dependencies. Not independently cryptanalyzed; use AES-GCM/ChaCha20-Poly1305 + Argon2id for production secrets.</text>
+</svg>

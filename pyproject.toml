@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sinha"
+version = "1.0.0"
+description = "Experimental Sinhala-encoded cryptographic toolkit"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Ishan Oshada" }]
+keywords = ["cryptography", "hash", "Sinhala", "experimental"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Security :: Cryptography",
+]
+
+[project.urls]
+Homepage = "https://ishanoshada.com"
+Repository = "https://github.com/ishanoshada/Sinha"
+Issues = "https://github.com/ishanoshada/Sinha/issues"
+
+[project.scripts]
+sinha = "sinha.cli:main"
+
+[tool.setuptools]
+packages = [
+    "sinha",
+    "sinha.core",
+    "sinha.encoding",
+    "sinha.kdf",
+    "sinha.cipher",
+    "sinha.hashing",
+]
