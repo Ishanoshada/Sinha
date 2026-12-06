@@ -1,5 +1,7 @@
 """SinhaPerm 512-bit wide-trail SPN: S-box, Cauchy MDS matrix, and T-tables."""
 
+from __future__ import annotations
+
 import struct
 
 from .constants import ROUNDS
@@ -8,23 +10,23 @@ from .gf import _EXP, ginv, gmul
 _BASE, _C = 0xCB, 0x9D
 
 
-def _rotl8(v, k):
+def _rotl8(v: int, k: int) -> int:
     return ((v << k) | (v >> (8 - k))) & 255
 
 
-def _bit_parity(v):
+def _bit_parity(v: int) -> int:
     return bin(v).count("1") & 1
 
 
-SBOX = [
+SBOX: list[int] = [
     sum(_bit_parity(_rotl8(_BASE, i) & ginv(x)) << i for i in range(8)) ^ _C
     for x in range(256)
 ]
 assert sorted(SBOX) == list(range(256))
 assert all(SBOX[x] != x and SBOX[x] != x ^ 255 for x in range(256))
 
-MDS = [[ginv(i ^ (8 + j)) for j in range(8)] for i in range(8)]
-_T = [
+MDS: list[list[int]] = [[ginv(i ^ (8 + j)) for j in range(8)] for i in range(8)]
+_T: list[list[int]] = [
     [
         sum(gmul(MDS[i][r], SBOX[x]) << (8 * i) for i in range(8))
         for x in range(256)
@@ -32,7 +34,7 @@ _T = [
     for r in range(8)
 ]
 T0, T1, T2, T3, T4, T5, T6, T7 = _T
-_RC = [
+_RC: list[list[int]] = [
     [
         sum(
             (
@@ -48,7 +50,7 @@ _RC = [
 ]
 
 
-def perm(cols):
+def perm(cols: list[int]) -> list[int]:
     """Apply the 12-round 512-bit permutation to eight 64-bit columns."""
     for rc in _RC:
         c0, c1, c2, c3, c4, c5, c6, c7 = cols
@@ -73,10 +75,10 @@ def perm(cols):
     return cols
 
 
-def _p(state):
+def _p(state: bytearray) -> None:
     state[:] = struct.pack("<8Q", *perm(list(struct.unpack("<8Q", state))))
 
 
-def _xor_into(state, offset, data):
+def _xor_into(state: bytearray, offset: int, data: bytes | bytearray | memoryview) -> None:
     for i, byte in enumerate(data):
         state[offset + i] ^= byte

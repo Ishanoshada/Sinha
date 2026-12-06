@@ -1,7 +1,11 @@
 """Single-symbol error detection and correction over GF(2^6) for Sinhala letters."""
 
+from __future__ import annotations
+
 from .codec import ALPHABET, _INDEX
 
+_EXP6: list[int]
+_LOG6: list[int]
 _EXP6, _LOG6 = [0] * 126, [0] * 64
 _x = 1
 for _i in range(63):
@@ -13,18 +17,18 @@ for _i in range(63, 126):
     _EXP6[_i] = _EXP6[_i - 63]
 
 
-def _gm(a, b):
+def _gm(a: int, b: int) -> int:
     return 0 if a == 0 or b == 0 else _EXP6[_LOG6[a] + _LOG6[b]]
 
 
-def _symbols(text):
+def _symbols(text: str) -> list[int]:
     try:
         return [_INDEX[char] for char in text if not char.isspace()]
     except KeyError as exc:
         raise ValueError(f"Sinha alphabet එකට අයිති නැති අකුරක්: {exc}") from exc
 
 
-def _parity(symbols):
+def _parity(symbols: list[int]) -> tuple[int, int]:
     p0 = p1 = 0
     for i, value in enumerate(symbols):
         p0 ^= value
@@ -32,24 +36,24 @@ def _parity(symbols):
     return p0, p1
 
 
-def check_letters(text):
+def check_letters(text: str) -> str:
     """Compute the 2-letter GF(2^6) check code for a Sinhala-alphabet string."""
     p0, p1 = _parity(_symbols(text))
     return ALPHABET[p0] + ALPHABET[p1]
 
 
-def with_check(text):
+def with_check(text: str) -> str:
     """Append the 2-letter GF(2^6) check code to ``text``."""
     return text + check_letters(text)
 
 
-def verify_check(text):
+def verify_check(text: str) -> bool:
     """Return True if ``text`` has a valid 2-letter check suffix."""
     symbols = _symbols(text)
     return len(symbols) >= 2 and _parity(symbols[:-2]) == (symbols[-2], symbols[-1])
 
 
-def correct_check(text):
+def correct_check(text: str) -> tuple[str, str]:
     """Return ``(fixed_text, status)`` for a single-symbol correction attempt."""
     symbols = _symbols(text)
     if len(symbols) < 3 or len(symbols) - 2 > 63:

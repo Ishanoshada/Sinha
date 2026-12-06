@@ -1,13 +1,18 @@
 """Command-line interface for the Sinha v1.1.1 cryptographic toolkit."""
 
+from __future__ import annotations
+
 import argparse
+from collections.abc import Sequence
 import getpass
 import hmac
 import os
 import sys
+from typing import overload
 
 from . import (
     MIN_LOGN,
+    PrivateKey,
     SinhaRoll,
     WeakPasswordError,
     __version__,
@@ -40,13 +45,20 @@ from . import (
 from .rsa.keys import SCRYPT_AVAILABLE, SCRYPT_LOGN
 
 
-def _validate_path(path, label="path"):
+def _validate_path(path: str, label: str = "path") -> str:
     if "\x00" in path:
         raise ValueError(f"Invalid {label}: contains null byte")
     return path
 
 
-def _read_input(text, file_path, binary=False, *, force_text=False, file_binary=None):
+def _read_input(
+    text: str | None,
+    file_path: str | None,
+    binary: bool = False,
+    *,
+    force_text: bool = False,
+    file_binary: bool | None = None,
+) -> bytes | str:
     if text is not None and file_path is not None:
         raise ValueError("Provide either positional text or --file, not both")
     read_bytes = binary if file_binary is None else file_binary
@@ -66,7 +78,7 @@ def _read_input(text, file_path, binary=False, *, force_text=False, file_binary=
     return sys.stdin.read()
 
 
-def _resolve_password(args):
+def _resolve_password(args: argparse.Namespace) -> str | None:
     if getattr(args, "password", None) is not None:
         return args.password
     env_var = getattr(args, "password_env", None)
@@ -80,7 +92,7 @@ def _resolve_password(args):
     return None
 
 
-def _resolve_key(args):
+def _resolve_key(args: argparse.Namespace) -> str | None:
     if getattr(args, "key", None) is not None:
         return args.key
     key_file = getattr(args, "key_file", None)
@@ -91,7 +103,7 @@ def _resolve_key(args):
     return None
 
 
-def _write_output(output, out_path=None):
+def _write_output(output: bytes | str, out_path: str | None = None) -> None:
     if out_path is not None:
         _validate_path(out_path, "output path")
     if isinstance(output, bytes):
@@ -109,17 +121,17 @@ def _write_output(output, out_path=None):
     print(output)
 
 
-def _cmd_keygen(args):
+def _cmd_keygen(args: argparse.Namespace) -> int:
     print(generate_key(group=args.group))
     return 0
 
 
-def _cmd_passphrase(args):
+def _cmd_passphrase(args: argparse.Namespace) -> int:
     print(generate_passphrase(bits=args.bits, per_word=args.per_word))
     return 0
 
 
-def _cmd_encrypt(args):
+def _cmd_encrypt(args: argparse.Namespace) -> int:
     data = _read_input(
         args.text,
         args.file,
@@ -143,7 +155,7 @@ def _cmd_encrypt(args):
     return 0
 
 
-def _cmd_decrypt(args):
+def _cmd_decrypt(args: argparse.Namespace) -> int:
     token = _read_input(
         args.text,
         args.file,
@@ -166,7 +178,7 @@ def _cmd_decrypt(args):
     return 0
 
 
-def _cmd_hash(args):
+def _cmd_hash(args: argparse.Namespace) -> int:
     data = _read_input(
         args.text,
         args.file,
@@ -178,13 +190,13 @@ def _cmd_hash(args):
     return 0
 
 
-def _cmd_hash_file(args):
+def _cmd_hash_file(args: argparse.Namespace) -> int:
     data = _read_input(None, args.file, binary=True)
     print(sinha_hash(data, letters=args.letters, group=args.group, normalize=not args.no_normalize))
     return 0
 
 
-def _cmd_hash_verify(args):
+def _cmd_hash_verify(args: argparse.Namespace) -> int:
     data = _read_input(
         args.text,
         args.file,
@@ -203,7 +215,7 @@ def _cmd_hash_verify(args):
     return 0 if ok else 1
 
 
-def _cmd_fingerprint(args):
+def _cmd_fingerprint(args: argparse.Namespace) -> int:
     data = _read_input(
         args.text,
         args.file,
@@ -215,7 +227,7 @@ def _cmd_fingerprint(args):
     return 0
 
 
-def _cmd_mac(args):
+def _cmd_mac(args: argparse.Namespace) -> int:
     data = _read_input(
         args.text,
         args.file,
@@ -227,7 +239,7 @@ def _cmd_mac(args):
     return 0
 
 
-def _cmd_mac_verify(args):
+def _cmd_mac_verify(args: argparse.Namespace) -> int:
     data = _read_input(
         args.text,
         args.file,
@@ -240,7 +252,7 @@ def _cmd_mac_verify(args):
     return 0 if ok else 1
 
 
-def _cmd_roll(args):
+def _cmd_roll(args: argparse.Namespace) -> int:
     roller = SinhaRoll(seed=args.seed)
     if args.roll_cmd == "hash":
         data = _read_input(
@@ -268,7 +280,7 @@ def _cmd_roll(args):
     return 2
 
 
-def _cmd_check(args):
+def _cmd_check(args: argparse.Namespace) -> int:
     if args.check_cmd == "encode":
         print(with_check(args.text))
         return 0
@@ -283,7 +295,7 @@ def _cmd_check(args):
     return 2
 
 
-def _cmd_password(args):
+def _cmd_password(args: argparse.Namespace) -> int:
     bits = estimate_entropy(args.password)
     offline = crack_time(bits, 1e10)
     online = crack_time(bits, 100)
@@ -291,7 +303,7 @@ def _cmd_password(args):
     return 0
 
 
-def _cmd_kdf(args):
+def _cmd_kdf(args: argparse.Namespace) -> int:
     if args.kdf_cmd == "calibrate":
         logn, passes = calibrate(seconds=args.seconds)
         print(f"logn={logn} passes={passes}")
@@ -308,7 +320,7 @@ def _cmd_kdf(args):
     return 2
 
 
-def _load_text_arg(value, label):
+def _load_text_arg(value: str | None, label: str) -> str:
     """Return ``value`` itself, or the stripped contents if it names an existing file."""
     if value is None:
         raise ValueError(f"--{label} is required")
@@ -318,13 +330,13 @@ def _load_text_arg(value, label):
     return value.strip()
 
 
-def _ensure_writable(path, force):
+def _ensure_writable(path: str, force: bool) -> None:
     _validate_path(path, "output path")
     if os.path.exists(path) and not force:
         raise ValueError(f"{path} already exists (use --force to overwrite)")
 
 
-def _write_key_file(path, text, *, secret, force):
+def _write_key_file(path: str, text: str, *, secret: bool, force: bool) -> None:
     """Write a key file; private keys are created with mode 0600."""
     _ensure_writable(path, force)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600 if secret else 0o644)
@@ -333,7 +345,7 @@ def _write_key_file(path, text, *, secret, force):
     os.chmod(path, 0o600 if secret else 0o644)
 
 
-def _load_private(args):
+def _load_private(args: argparse.Namespace) -> PrivateKey:
     text = _load_text_arg(args.priv, "priv")
     return import_private(
         text,
@@ -345,7 +357,7 @@ def _load_private(args):
     )
 
 
-def _cmd_rsa(args):
+def _cmd_rsa(args: argparse.Namespace) -> int:
     if args.rsa_cmd == "keygen":
         _ensure_writable(args.pub_out, args.force)
         _ensure_writable(args.priv_out, args.force)
@@ -413,7 +425,7 @@ def _cmd_rsa(args):
     return 2
 
 
-def run_smoke_test():
+def run_smoke_test() -> int:
     """Run the built-in self-check demo."""
     print("== hash ==")
     for msg in ["hello world", "ishan", "ශ්‍රී ලංකා", "ආයුබෝවන්"]:
@@ -473,13 +485,17 @@ def run_smoke_test():
     return 0
 
 
-def _add_input_args(parser, positional_help="Input text or file path (omit to read stdin or --file)", file_help="Read input from file"):
+def _add_input_args(
+    parser: argparse.ArgumentParser,
+    positional_help: str = "Input text or file path (omit to read stdin or --file)",
+    file_help: str = "Read input from file",
+) -> None:
     parser.add_argument("text", nargs="?", help=positional_help)
     parser.add_argument("-f", "--file", help=file_help)
     parser.add_argument("--text", dest="as_text", action="store_true", help="Force positional argument to be treated as literal text even if a matching file exists")
 
 
-def _add_credential_args(parser):
+def _add_credential_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-p", "--password", help="Encryption password or passphrase")
     parser.add_argument("--password-env", help="Read password from environment variable")
     parser.add_argument("--prompt-password", action="store_true", help="Prompt for password interactively")
@@ -490,7 +506,7 @@ def _add_credential_args(parser):
     parser.add_argument("--unsafe-low-cost", action="store_true", help="Allow logn >= 8 (tests only)")
 
 
-def _add_password_args(parser):
+def _add_password_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-p", "--password", help="Password protecting the private key file")
     parser.add_argument("--password-env", help="Read password from environment variable")
     parser.add_argument("--prompt-password", action="store_true", help="Prompt for password interactively")
@@ -504,7 +520,7 @@ def _add_password_args(parser):
     parser.add_argument("--unsafe-low-cost", action="store_true", help="Allow Sinha KDF logn >= 8 (tests only)")
 
 
-def build_parser():
+def build_parser() -> argparse.ArgumentParser:
     """Build the CLI argument parser for ``sinha``."""
     parser = argparse.ArgumentParser(
         prog="sinha",
@@ -679,7 +695,7 @@ def build_parser():
     return parser
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint for ``sinha`` and ``python -m sinha``."""
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):

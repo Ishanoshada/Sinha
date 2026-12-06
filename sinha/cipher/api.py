@@ -1,7 +1,10 @@
 """Public authenticated encryption functions and SinhaCipher class."""
 
+from __future__ import annotations
+
 import os
 import struct
+from typing import Literal, overload
 
 from ..core import TAG_LEN
 from ..encoding import _ct_eq, _from_letters, _group, _to_letters
@@ -9,8 +12,17 @@ from ..kdf import MIN_LOGN
 from .aead import MIN_PAYLOAD, _ad, _check_cost, _payload_len, _secret, _wrap
 
 
-def encrypt(plaintext, password=None, *, key=None, logn=MIN_LOGN, passes=1,
-            group=8, allow_weak=False, unsafe_low_cost=False):
+def encrypt(
+    plaintext: bytes | bytearray | memoryview | str,
+    password: str | None = None,
+    *,
+    key: str | None = None,
+    logn: int = MIN_LOGN,
+    passes: int = 1,
+    group: int = 8,
+    allow_weak: bool = False,
+    unsafe_low_cost: bool = False,
+) -> str:
     """Encrypt text or bytes, returning a grouped Sinhala-letter ciphertext."""
     _check_cost(password, logn, passes, unsafe_low_cost)
     data = plaintext.encode("utf-8") if isinstance(plaintext, str) else bytes(plaintext)
@@ -24,8 +36,55 @@ def encrypt(plaintext, password=None, *, key=None, logn=MIN_LOGN, passes=1,
     return _group(_to_letters(salt + nonce + ciphertext + tag), group)
 
 
-def decrypt(text, password=None, *, key=None, logn=MIN_LOGN, passes=1,
-            as_str=True, unsafe_low_cost=False):
+@overload
+def decrypt(
+    text: str,
+    password: str | None = None,
+    *,
+    key: str | None = None,
+    logn: int = MIN_LOGN,
+    passes: int = 1,
+    as_str: Literal[True] = True,
+    unsafe_low_cost: bool = False,
+) -> str: ...
+
+
+@overload
+def decrypt(
+    text: str,
+    password: str | None = None,
+    *,
+    key: str | None = None,
+    logn: int = MIN_LOGN,
+    passes: int = 1,
+    as_str: Literal[False],
+    unsafe_low_cost: bool = False,
+) -> bytes: ...
+
+
+@overload
+def decrypt(
+    text: str,
+    password: str | None = None,
+    *,
+    key: str | None = None,
+    logn: int = MIN_LOGN,
+    passes: int = 1,
+    as_str: bool = True,
+    unsafe_low_cost: bool = False,
+) -> str | bytes: ...
+
+
+def decrypt(
+    text: str,
+    password: str | None = None,
+    *,
+    key: str | None = None,
+    logn: int = MIN_LOGN,
+    passes: int = 1,
+    as_str: bool = True,
+    unsafe_low_cost: bool = False,
+) -> str | bytes:
     """Authenticate and decrypt a Sinhala-letter ciphertext."""
     _check_cost(password, logn, passes, unsafe_low_cost)
     raw = _from_letters(text)
@@ -56,8 +115,16 @@ class SinhaCipher:
 
     __slots__ = ("password", "key", "logn", "passes", "allow_weak", "unsafe_low_cost")
 
-    def __init__(self, password=None, *, key=None, logn=MIN_LOGN, passes=1,
-                 allow_weak=False, unsafe_low_cost=False):
+    def __init__(
+        self,
+        password: str | None = None,
+        *,
+        key: str | None = None,
+        logn: int = MIN_LOGN,
+        passes: int = 1,
+        allow_weak: bool = False,
+        unsafe_low_cost: bool = False,
+    ) -> None:
         self.password = password
         self.key = key
         self.logn = logn
@@ -65,7 +132,7 @@ class SinhaCipher:
         self.allow_weak = allow_weak
         self.unsafe_low_cost = unsafe_low_cost
 
-    def encrypt(self, plaintext, *, group=8):
+    def encrypt(self, plaintext: bytes | bytearray | memoryview | str, *, group: int = 8) -> str:
         return encrypt(
             plaintext,
             self.password,
@@ -77,7 +144,16 @@ class SinhaCipher:
             unsafe_low_cost=self.unsafe_low_cost,
         )
 
-    def decrypt(self, ciphertext, *, as_str=True):
+    @overload
+    def decrypt(self, ciphertext: str, *, as_str: Literal[True] = True) -> str: ...
+
+    @overload
+    def decrypt(self, ciphertext: str, *, as_str: Literal[False]) -> bytes: ...
+
+    @overload
+    def decrypt(self, ciphertext: str, *, as_str: bool = True) -> str | bytes: ...
+
+    def decrypt(self, ciphertext: str, *, as_str: bool = True) -> str | bytes:
         return decrypt(
             ciphertext,
             self.password,

@@ -1,6 +1,8 @@
 """Core constants for the Sinha permutation, sponge, and utilities."""
 
-ROUNDS = 12
-RATE = 16
-TAG_LEN = 16
-M64 = (1 << 64) - 1
+from __future__ import annotations
+
+ROUNDS: int = 12
+RATE: int = 16
+TAG_LEN: int = 16
+M64: int = (1 << 64) - 1

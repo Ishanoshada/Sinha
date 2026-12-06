@@ -1,12 +1,14 @@
 """Sinha sponge extendable-output function (rate 128 / capacity 384)."""
 
+from __future__ import annotations
+
 import unicodedata
 
 from .constants import RATE
 from .permutation import _p, _xor_into
 
 
-def xof(data, outlen, domain):
+def xof(data: bytes | bytearray | memoryview, outlen: int, domain: int) -> bytes:
     """Squeeze ``outlen`` bytes using the Sinha sponge and domain value."""
     state = bytearray(64)
     state[48:56] = b"SINHA-v2"
@@ -24,7 +26,7 @@ def xof(data, outlen, domain):
     return bytes(out[:outlen])
 
 
-def _bytes(data, normalize=True):
+def _bytes(data: str | bytes | bytearray | memoryview, normalize: bool = True) -> bytes:
     if isinstance(data, str):
         if normalize:
             data = unicodedata.normalize("NFC", data)

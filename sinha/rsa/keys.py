@@ -1,5 +1,7 @@
 """RSA key objects, key generation, and Sinhala-letter key import/export."""
 
+from __future__ import annotations
+
 import hashlib
 import os
 import struct
@@ -19,15 +21,16 @@ class PublicKey:
 
     __slots__ = ("n", "e", "size")
 
-    def __init__(self, n, e=E):
-        self.n, self.e = n, e
-        self.size = (n.bit_length() + 7) // 8        # modulus length in bytes
+    def __init__(self, n: int, e: int = E) -> None:
+        self.n: int = n
+        self.e: int = e
+        self.size: int = (n.bit_length() + 7) // 8        # modulus length in bytes
 
     @property
-    def bits(self):
+    def bits(self) -> int:
         return self.n.bit_length()
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<SinhaRSA PublicKey {self.bits} bits>"
 
 
@@ -36,20 +39,22 @@ class PrivateKey:
 
     __slots__ = ("p", "q", "d", "dp", "dq", "qinv", "public")
 
-    def __init__(self, p, q, e=E):
+    def __init__(self, p: int, q: int, e: int = E) -> None:
         if p < q:
             p, q = q, p
-        self.p, self.q = p, q
+        self.p: int = p
+        self.q: int = q
         lam = (p - 1) * (q - 1) // gcd(p - 1, q - 1)          # Carmichael lambda(n)
-        self.d = pow(e, -1, lam)
-        self.dp, self.dq = self.d % (p - 1), self.d % (q - 1)
-        self.qinv = pow(q, -1, p)
-        self.public = PublicKey(p * q, e)
+        self.d: int = pow(e, -1, lam)
+        self.dp: int = self.d % (p - 1)
+        self.dq: int = self.d % (q - 1)
+        self.qinv: int = pow(q, -1, p)
+        self.public: PublicKey = PublicKey(p * q, e)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<SinhaRSA PrivateKey {self.public.bits} bits (secret hidden)>"
 
-    def _raw(self, c):
+    def _raw(self, c: int) -> int:
         """Compute c^d mod n via CRT, with base blinding and a Bellcore fault check."""
         n, e = self.public.n, self.public.e
         while True:
@@ -66,7 +71,7 @@ class PrivateKey:
         return m * pow(r, -1, n) % n
 
 
-def generate_keypair(bits=MIN_BITS, *, unsafe_small=False):
+def generate_keypair(bits: int = MIN_BITS, *, unsafe_small: bool = False) -> tuple[PublicKey, PrivateKey]:
     """Return ``(PublicKey, PrivateKey)``. ``bits`` must be a multiple of 16."""
     if bits % 16:
         raise ValueError("bits must be a multiple of 16")
@@ -85,18 +90,18 @@ def generate_keypair(bits=MIN_BITS, *, unsafe_small=False):
 
 # -- key text encoding: Sinhala letters, length-prefixed, with 4-byte checksum -------------
 
-def _i2b(value):
+def _i2b(value: int) -> bytes:
     raw = value.to_bytes((value.bit_length() + 7) // 8 or 1, "big")
     return struct.pack(">H", len(raw)) + raw
 
 
-def _pack(tag, *ints):
+def _pack(tag: bytes, *ints: int) -> bytes:
     body = tag + b"".join(_i2b(i) for i in ints)
     raw = struct.pack(">I", len(body)) + body + xof(body, 4, D_KEYCHK)
     return raw + b"\x00" * (-len(raw) % 3)
 
 
-def _unpack(raw, tag):
+def _unpack(raw: bytes, tag: bytes) -> list[int]:
     try:
         (length,) = struct.unpack(">I", raw[:4])
         body, check = raw[4:4 + length], raw[4 + length:8 + length]
@@ -113,12 +118,12 @@ def _unpack(raw, tag):
         raise ValueError("Key එක වැරදියි (format/checksum)") from None
 
 
-def export_public(public, group=8):
+def export_public(public: PublicKey, group: int = 8) -> str:
     """Encode a public key as grouped Sinhala letters."""
     return _group(_to_letters(_pack(b"SPUB1", public.n, public.e)), group)
 
 
-def import_public(text):
+def import_public(text: str) -> PublicKey:
     """Parse a public key produced by :func:`export_public`."""
     ints = _unpack(_from_letters(text), b"SPUB1")
     if len(ints) != 2:
@@ -134,20 +139,21 @@ def import_public(text):
 #                "SKS1" | log2N (1 byte) | salt(16) | nonce(16) | AEAD(key blob) | tag(16)
 #  kdf="sinha" : pure-Python ROMix via encrypt()/decrypt() (very slow at the logn >= 20 floor).
 
-SCRYPT_AVAILABLE = hasattr(hashlib, "scrypt")
-SEAL_TAG = b"SKS1"
-SCRYPT_LOGN = 17                  # N = 2^17, r = 8  ->  128 MiB (OWASP-recommended scrypt cost)
-SCRYPT_MIN_LOGN, SCRYPT_MAX_LOGN = 15, 22
-_SCRYPT_R = 8
+SCRYPT_AVAILABLE: bool = hasattr(hashlib, "scrypt")
+SEAL_TAG: bytes = b"SKS1"
+SCRYPT_LOGN: int = 17                  # N = 2^17, r = 8  ->  128 MiB (OWASP-recommended scrypt cost)
+SCRYPT_MIN_LOGN: int = 15
+SCRYPT_MAX_LOGN: int = 22
+_SCRYPT_R: int = 8
 
 
-def _scrypt_key(password, salt, log_n):
+def _scrypt_key(password: str, salt: bytes, log_n: int) -> bytes:
     n = 1 << log_n
     return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=_SCRYPT_R, p=1,
                           maxmem=256 * n * _SCRYPT_R, dklen=32)
 
 
-def _resolve_kdf(kdf):
+def _resolve_kdf(kdf: str) -> str:
     if kdf == "auto":
         return "scrypt" if SCRYPT_AVAILABLE else "sinha"
     if kdf not in ("scrypt", "sinha"):
@@ -157,12 +163,12 @@ def _resolve_kdf(kdf):
     return kdf
 
 
-def _check_scrypt_logn(log_n):
+def _check_scrypt_logn(log_n: int) -> None:
     if not SCRYPT_MIN_LOGN <= log_n <= SCRYPT_MAX_LOGN:
         raise ValueError(f"scrypt logn must be {SCRYPT_MIN_LOGN}..{SCRYPT_MAX_LOGN}")
 
 
-def _seal_scrypt(raw, password, log_n, allow_weak):
+def _seal_scrypt(raw: bytes, password: str, log_n: int, allow_weak: bool) -> bytes:
     _check_scrypt_logn(log_n)
     if not allow_weak:
         bits = estimate_entropy(password)
@@ -179,7 +185,7 @@ def _seal_scrypt(raw, password, log_n, allow_weak):
     return head + salt + nonce + ciphertext + tag
 
 
-def _unseal_scrypt(blob, password):
+def _unseal_scrypt(blob: bytes, password: str) -> bytes:
     if len(blob) < 5 + 32 + TAG_LEN + 3:
         raise ValueError("Private key එක වැරදියි")
     head, salt, nonce = blob[:5], blob[5:21], blob[21:37]
@@ -193,8 +199,18 @@ def _unseal_scrypt(blob, password):
     return plain
 
 
-def export_private(private, password=None, *, group=8, kdf="auto", scrypt_logn=SCRYPT_LOGN,
-                   logn=MIN_LOGN, passes=1, allow_weak=False, unsafe_low_cost=False):
+def export_private(
+    private: PrivateKey,
+    password: str | None = None,
+    *,
+    group: int = 8,
+    kdf: str = "auto",
+    scrypt_logn: int = SCRYPT_LOGN,
+    logn: int = MIN_LOGN,
+    passes: int = 1,
+    allow_weak: bool = False,
+    unsafe_low_cost: bool = False,
+) -> str:
     """Encode a private key; with ``password`` it is sealed.
 
     ``kdf``: "auto" (scrypt if available, else Sinha ROMix), "scrypt", or "sinha".
@@ -209,8 +225,15 @@ def export_private(private, password=None, *, group=8, kdf="auto", scrypt_logn=S
                    allow_weak=allow_weak, unsafe_low_cost=unsafe_low_cost)
 
 
-def import_private(text, password=None, *, kdf="auto", logn=MIN_LOGN, passes=1,
-                   unsafe_low_cost=False):
+def import_private(
+    text: str,
+    password: str | None = None,
+    *,
+    kdf: str = "auto",
+    logn: int = MIN_LOGN,
+    passes: int = 1,
+    unsafe_low_cost: bool = False,
+) -> PrivateKey:
     """Parse a private key produced by :func:`export_private`.
 
     kdf="auto" detects an scrypt-sealed file by its header and otherwise fails fast; a key
@@ -251,6 +274,6 @@ def import_private(text, password=None, *, kdf="auto", logn=MIN_LOGN, passes=1,
     return PrivateKey(p, q)
 
 
-def key_fingerprint(public, letters=16, group=4):
+def key_fingerprint(public: PublicKey, letters: int = 16, group: int = 4) -> str:
     """Short Sinhala fingerprint of a public key; compare out-of-band to authenticate it."""
     return _group(sinha_hash(_pack(b"SPUB1", public.n, public.e), letters), group)

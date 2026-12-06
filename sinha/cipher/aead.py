@@ -1,18 +1,20 @@
 """Duplex AEAD wrap, Padme length bucketing, and key/password secret helpers."""
 
+from __future__ import annotations
+
 import struct
 
 from ..core import RATE, _p, _xor_into, xof
 from ..encoding import _parse_key
 from ..kdf import MAX_LOGN, MAX_PASSES, MIN_LOGN, WeakPasswordError, derive_key, estimate_entropy
 
-LABEL = b"SINHA3.1"
-MIN_BITS = 64
-MIN_PAYLOAD = 64
-_IV = b"SINHA-WRAP-v2\x00\x00\x00"
+LABEL: bytes = b"SINHA3.1"
+MIN_BITS: int = 64
+MIN_PAYLOAD: int = 64
+_IV: bytes = b"SINHA-WRAP-v2\x00\x00\x00"
 
 
-def _wrap(key, nonce, ad, data, decrypt):
+def _wrap(key: bytes, nonce: bytes, ad: bytes, data: bytes, decrypt: bool) -> tuple[bytes, bytes]:
     state = bytearray(nonce + key + _IV)
     _p(state)
     _xor_into(state, 32, key)
@@ -43,7 +45,7 @@ def _wrap(key, nonce, ad, data, decrypt):
     return bytes(out), tag
 
 
-def _padme(length):
+def _padme(length: int) -> int:
     if length < 2:
         return length
     exponent = length.bit_length() - 1
@@ -52,12 +54,12 @@ def _padme(length):
     return (length + mask) & ~mask
 
 
-def _payload_len(plaintext_length):
+def _payload_len(plaintext_length: int) -> int:
     payload = max(MIN_PAYLOAD, _padme(4 + plaintext_length))
     return payload + (-payload % 3)
 
 
-def _check_cost(password, logn, passes, unsafe_low_cost):
+def _check_cost(password: str | None, logn: int, passes: int, unsafe_low_cost: bool) -> None:
     if password is None:
         return
     minimum = 8 if unsafe_low_cost else MIN_LOGN
@@ -68,11 +70,20 @@ def _check_cost(password, logn, passes, unsafe_low_cost):
         )
 
 
-def _secret(password, key, salt, logn, passes, enforce, allow_weak):
+def _secret(
+    password: str | None,
+    key: str | None,
+    salt: bytes,
+    logn: int,
+    passes: int,
+    enforce: bool,
+    allow_weak: bool,
+) -> bytes:
     if password is None and key is None:
         raise ValueError("password හෝ key (හෝ දෙකම) දෙන්න")
     keyfile = _parse_key(key) if key is not None else None
     if password is None:
+        assert keyfile is not None
         return keyfile
     if keyfile is None and enforce and not allow_weak:
         bits = estimate_entropy(password)
@@ -85,7 +96,14 @@ def _secret(password, key, salt, logn, passes, enforce, allow_weak):
     return derived if keyfile is None else xof(derived + keyfile, 32, 7)
 
 
-def _ad(password, key, logn, passes, salt, nonce):
+def _ad(
+    password: str | None,
+    key: str | None,
+    logn: int,
+    passes: int,
+    salt: bytes,
+    nonce: bytes,
+) -> bytes:
     mode = (password is not None) + 2 * (key is not None)
     cost_log, cost_passes = (logn, passes) if password is not None else (0, 0)
     return LABEL + bytes([mode, cost_log, cost_passes]) + salt + nonce

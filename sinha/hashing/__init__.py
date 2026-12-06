@@ -1,5 +1,7 @@
 """Cryptographic sponge hash, MAC, fingerprint, and rolling hash utilities."""
 
+from __future__ import annotations
+
 from .rolling import DOM_ROLL, P61, SinhaRoll
 from .sponge_hash import (
     DOM_HASH,
@@ -13,7 +15,7 @@ from .sponge_hash import (
     sinha_mac,
 )
 
-__all__ = [
+__all__: list[str] = [
     "DOM_HASH",
     "DOM_MAC",
     "DOM_ROLL",

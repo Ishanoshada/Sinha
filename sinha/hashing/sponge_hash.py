@@ -1,15 +1,18 @@
 """Sinha sponge hash, MAC, and human-comparable fingerprint."""
 
+from __future__ import annotations
+
 import struct
 
 from ..core import RATE, _bytes, _p, _xor_into
 from ..encoding import _group, _to_letters
 
-DOM_HASH, DOM_MAC = 8, 9
-HASH_LETTERS = 43
+DOM_HASH: int = 8
+DOM_MAC: int = 9
+HASH_LETTERS: int = 43
 
 
-def _letters(raw, count):
+def _letters(raw: bytes, count: int) -> str:
     raw = raw + b"\x00" * (-len(raw) % 3)
     return _to_letters(raw)[:count]
 
@@ -17,16 +20,23 @@ def _letters(raw, count):
 class SinhaHash:
     """Streaming sponge hash; domain 8 is hash and domain 9 is MAC."""
 
-    def __init__(self, data=b"", domain=DOM_HASH, normalize=True):
+    def __init__(
+        self,
+        data: str | bytes | bytearray | memoryview = b"",
+        domain: int = DOM_HASH,
+        normalize: bool = True,
+    ) -> None:
         state = bytearray(64)
         state[48:56] = b"SINHA-v2"
         state[56], state[57] = domain, RATE
         _p(state)
-        self._st, self._buf, self._norm = state, b"", normalize
+        self._st = state
+        self._buf = b""
+        self._norm = normalize
         if data:
             self.update(data)
 
-    def update(self, data):
+    def update(self, data: str | bytes | bytearray | memoryview) -> SinhaHash:
         self._buf += _bytes(data, self._norm)
         size = len(self._buf) - len(self._buf) % RATE
         for i in range(0, size, RATE):
@@ -35,12 +45,12 @@ class SinhaHash:
         self._buf = self._buf[size:]
         return self
 
-    def copy(self):
+    def copy(self) -> SinhaHash:
         result = SinhaHash.__new__(SinhaHash)
         result._st, result._buf, result._norm = bytearray(self._st), self._buf, self._norm
         return result
 
-    def digest(self, nbytes=32):
+    def digest(self, nbytes: int = 32) -> bytes:
         state = bytearray(self._st)
         last = self._buf + b"\x80"
         last += b"\x00" * (-len(last) % RATE)
@@ -53,21 +63,30 @@ class SinhaHash:
             _p(state)
         return bytes(out[:nbytes])
 
-    def letters(self, n=HASH_LETTERS, group=0):
+    def letters(self, n: int = HASH_LETTERS, group: int = 0) -> str:
         return _group(_letters(self.digest(3 * -(-n // 4)), n), group)
 
 
-def sinha_hash(data, letters=HASH_LETTERS, group=0, normalize=True):
+def sinha_hash(
+    data: str | bytes | bytearray | memoryview,
+    letters: int = HASH_LETTERS,
+    group: int = 0,
+    normalize: bool = True,
+) -> str:
     """Hash ``data`` into ``letters`` Sinhala characters."""
     return SinhaHash(data, normalize=normalize).letters(letters, group)
 
 
-def fingerprint(data, letters=8):
+def fingerprint(data: str | bytes | bytearray | memoryview, letters: int = 8) -> str:
     """Return a short human-comparable fingerprint (not collision-resistant)."""
     return sinha_hash(data, letters)
 
 
-def sinha_mac(key, data, letters=22):
+def sinha_mac(
+    key: str | bytes | bytearray | memoryview,
+    data: str | bytes | bytearray | memoryview,
+    letters: int = 22,
+) -> str:
     """Compute a sponge-based MAC tag in Sinhala letters."""
     key_bytes = _bytes(key, False)
     hasher = SinhaHash(
@@ -79,7 +98,12 @@ def sinha_mac(key, data, letters=22):
     return hasher.letters(letters)
 
 
-def mac_verify(key, data, tag, letters=22):
+def mac_verify(
+    key: str | bytes | bytearray | memoryview,
+    data: str | bytes | bytearray | memoryview,
+    tag: str,
+    letters: int = 22,
+) -> bool:
     """Verify a MAC tag in constant time."""
     expected = sinha_mac(key, data, letters)
     if len(expected) != len(tag):

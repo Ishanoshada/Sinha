@@ -1,19 +1,21 @@
 """Sinhala alphabet encoding, constant-time comparison, and key-string helpers."""
 
+from __future__ import annotations
+
 import os
 import unicodedata
 
 from ..core import xof
 
-ALPHABET = (
+ALPHABET: list[str] = (
     [chr(c) for c in range(0x0D85, 0x0DC7) if unicodedata.category(chr(c)) == "Lo"]
     + [chr(c) for c in range(0x0DE6, 0x0DEB)]
 )
 assert len(ALPHABET) == 64 and len(set(ALPHABET)) == 64
-_INDEX = {ch: i for i, ch in enumerate(ALPHABET)}
+_INDEX: dict[str, int] = {ch: i for i, ch in enumerate(ALPHABET)}
 
 
-def _to_letters(data):
+def _to_letters(data: bytes | bytearray) -> str:
     if len(data) % 3:
         raise ValueError("Encoded data length must be divisible by 3")
     out = []
@@ -23,7 +25,7 @@ def _to_letters(data):
     return "".join(out)
 
 
-def _from_letters(text):
+def _from_letters(text: str) -> bytes:
     try:
         symbols = [_INDEX[ch] for ch in text if not ch.isspace()]
     except KeyError as exc:
@@ -37,17 +39,17 @@ def _from_letters(text):
     return bytes(out)
 
 
-def _group(text, size):
+def _group(text: str, size: int) -> str:
     return " ".join(text[i:i + size] for i in range(0, len(text), size)) if size else text
 
 
-def generate_key(group=11):
+def generate_key(group: int = 11) -> str:
     """Generate a 256-bit key encoded as 44 Sinhala letters."""
     key = os.urandom(32)
     return _group(_to_letters(key + xof(key, 1, 4)), group)
 
 
-def _ct_eq(a, b):
+def _ct_eq(a: bytes | bytearray, b: bytes | bytearray) -> bool:
     if len(a) != len(b):
         return False
     diff = 0
@@ -56,7 +58,7 @@ def _ct_eq(a, b):
     return diff == 0
 
 
-def _parse_key(text):
+def _parse_key(text: str) -> bytes:
     raw = _from_letters(text)
     if len(raw) != 33 or not _ct_eq(raw[32:], xof(raw[:32], 1, 4)):
         raise ValueError("Key එක වැරදියි (checksum mismatch)")

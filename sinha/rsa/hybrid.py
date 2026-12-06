@@ -1,21 +1,30 @@
 """Hybrid public-key encryption: RSA-OAEP(session key) || nonce || Sinha AEAD || tag."""
 
+from __future__ import annotations
+
 import os
 import struct
+from typing import Literal, overload
 
 from ..cipher import MIN_PAYLOAD, _padme, _wrap
 from ..core import TAG_LEN
 from ..encoding import _ct_eq, _from_letters, _group, _to_letters
 from .constants import WIRE, SinhaRSAError
+from .keys import PrivateKey, PublicKey
 from .oaep import rsa_decrypt_key, rsa_encrypt_key
 
 
-def _pk_payload_len(plaintext_length, key_size):
+def _pk_payload_len(plaintext_length: int, key_size: int) -> int:
     payload = max(MIN_PAYLOAD, _padme(4 + plaintext_length))
     return payload + (-(key_size + 16 + payload + TAG_LEN) % 3)      # total divisible by 3
 
 
-def encrypt_pk(plaintext, public, *, group=8):
+def encrypt_pk(
+    plaintext: bytes | bytearray | memoryview | str,
+    public: PublicKey,
+    *,
+    group: int = 8,
+) -> str:
     """Encrypt text/bytes to ``public``; only the matching private key can decrypt."""
     data = plaintext.encode("utf-8") if isinstance(plaintext, str) else bytes(plaintext)
     session_key, nonce = os.urandom(32), os.urandom(16)
@@ -26,7 +35,19 @@ def encrypt_pk(plaintext, public, *, group=8):
     return _group(_to_letters(wrapped + nonce + ciphertext + tag), group)
 
 
-def decrypt_pk(text, private, *, as_str=True):
+@overload
+def decrypt_pk(text: str, private: PrivateKey, *, as_str: Literal[True] = True) -> str: ...
+
+
+@overload
+def decrypt_pk(text: str, private: PrivateKey, *, as_str: Literal[False]) -> bytes: ...
+
+
+@overload
+def decrypt_pk(text: str, private: PrivateKey, *, as_str: bool = True) -> str | bytes: ...
+
+
+def decrypt_pk(text: str, private: PrivateKey, *, as_str: bool = True) -> str | bytes:
     """Authenticate and decrypt; every failure raises the same :class:`SinhaRSAError`."""
     size = private.public.size
     try:

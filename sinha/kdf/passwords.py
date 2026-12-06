@@ -1,10 +1,12 @@
 """Password strength estimates and pronounceable passphrase generation."""
 
+from __future__ import annotations
+
 import math
 import os
 import re
 
-_COMMON = (
+_COMMON: tuple[str, ...] = (
     "password", "passw0rd", "qwerty", "letmein", "admin", "welcome", "login", "iloveyou",
     "monkey", "dragon", "master", "sinha", "sinhala", "ishan", "srilanka", "colombo",
     "kandy", "hello", "world", "secret", "krishto", "abc", "test", "user", "root",
@@ -23,14 +25,14 @@ class WeakPasswordError(ValueError):
     """Raised when a password is below the package's configured strength floor."""
 
 
-def _kbd_adjacent(a, b):
+def _kbd_adjacent(a: str, b: str) -> bool:
     for row in _ROWS:
         if a in row and b in row and abs(row.index(a) - row.index(b)) == 1:
             return True
     return False
 
 
-def estimate_entropy(password):
+def estimate_entropy(password: str) -> float:
     """Estimate password entropy in bits using a conservative heuristic."""
     if not password:
         return 0.0
@@ -72,7 +74,7 @@ def estimate_entropy(password):
     return bits
 
 
-def crack_time(bits, guesses_per_sec):
+def crack_time(bits: float, guesses_per_sec: float) -> str:
     """Format expected brute-force crack time for ``bits`` at ``guesses_per_sec``."""
     seconds = 2 ** max(bits - 1, 0) / guesses_per_sec
     for unit, size in (("years", 31557600), ("days", 86400),
@@ -83,7 +85,7 @@ def crack_time(bits, guesses_per_sec):
     return f"{seconds:.3g} seconds"
 
 
-def _rand_below(n):
+def _rand_below(n: int) -> int:
     limit = 256 - 256 % n
     while True:
         byte = os.urandom(1)[0]
@@ -91,7 +93,7 @@ def _rand_below(n):
             return byte % n
 
 
-def generate_passphrase(bits=128, per_word=3):
+def generate_passphrase(bits: int = 128, per_word: int = 3) -> str:
     """Generate a pronounceable passphrase with at least ``bits`` of entropy."""
     count = math.ceil(bits / _SYL_BITS)
     syllables = [_SYL[_rand_below(len(_SYL))] for _ in range(count)]

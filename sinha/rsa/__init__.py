@@ -4,6 +4,8 @@ Research prototype. Custom composition, no independent review, and Python big-in
 arithmetic is not constant-time. Use a vetted library for real secrets.
 """
 
+from __future__ import annotations
+
 from .constants import MIN_BITS, SinhaRSAError
 from .hybrid import decrypt_pk, encrypt_pk
 from .keys import (
@@ -19,7 +21,7 @@ from .keys import (
 )
 from .pss import sign, verify
 
-__all__ = [
+__all__: list[str] = [
     "MIN_BITS",
     "SCRYPT_AVAILABLE",
     "PrivateKey",

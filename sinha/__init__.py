@@ -4,6 +4,8 @@ This package is a research prototype and has not received independent
 cryptanalysis. Use a standard, reviewed cryptographic library for real secrets.
 """
 
+from __future__ import annotations
+
 from .cipher import (
     LABEL,
     MIN_BITS,
@@ -96,9 +98,9 @@ from .rsa import (
     verify,
 )
 
-__version__ = "1.1.1"
+__version__: str = "1.1.1"
 
-__all__ = [
+__all__: list[str] = [
     "ALPHABET", "DOM_HASH", "DOM_MAC", "DOM_ROLL", "HASH_LETTERS", "LABEL",
     "M64", "MAX_LOGN", "MAX_PASSES", "MDS", "MIN_BITS", "MIN_LOGN",
     "MIN_PAYLOAD", "P61", "RATE", "ROUNDS", "SBOX", "SinhaCipher", "SinhaHash",

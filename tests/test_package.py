@@ -95,6 +95,16 @@ class PackageApiTests(unittest.TestCase):
 
         self.assertEqual(sinha.__version__, "1.1.1")
 
+    def test_pep561_py_typed_and_annotations(self):
+        import pathlib
+        import typing
+
+        pkg_root = pathlib.Path(sinha.__file__).resolve().parent
+        self.assertTrue((pkg_root / "py.typed").is_file())
+        for fn in (sinha.encrypt, sinha.decrypt, sinha.sinha_hash, sinha.generate_keypair):
+            hints = typing.get_type_hints(fn)
+            self.assertIn("return", hints)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,17 +1,19 @@
 """Memory-hard key derivation (ROMix) over the Sinha permutation."""
 
+from __future__ import annotations
+
 import math
 import struct
 import time
 
 from ..core import perm, xof
 
-MIN_LOGN = 20
-MAX_LOGN = 22
-MAX_PASSES = 8
+MIN_LOGN: int = 20
+MAX_LOGN: int = 22
+MAX_PASSES: int = 8
 
 
-def derive_key(password, salt, logn, passes):
+def derive_key(password: bytes, salt: bytes, logn: int, passes: int) -> bytes:
     """Derive a 32-byte key from ``password`` and ``salt`` using ROMix."""
     n = 1 << logn
     seed = xof(
@@ -21,7 +23,8 @@ def derive_key(password, salt, logn, passes):
     )
     columns = list(struct.unpack("<8Q", seed))
     for _ in range(passes):
-        memory = [None] * n
+        memory: list[list[int]] = [[] for _ in range(0)]
+        memory = [None] * n  # type: ignore[assignment]
         for i in range(n):
             memory[i] = columns
             columns = perm(columns)
@@ -31,7 +34,7 @@ def derive_key(password, salt, logn, passes):
     return xof(struct.pack("<8Q", *columns) + salt, 32, 6)
 
 
-def calibrate(seconds=2.0):
+def calibrate(seconds: float = 2.0) -> tuple[int, int]:
     """Choose a KDF cost near the requested runtime for this machine."""
     state = [1, 2, 3, 4, 5, 6, 7, 8]
     started = time.perf_counter()

@@ -1,17 +1,23 @@
 """RSA-OAEP using the Sinha sponge as hash (domain 11) and mask function (domain 12)."""
 
+from __future__ import annotations
+
 import os
+from typing import TYPE_CHECKING
 
 from ..core import xof
 from ..encoding import _ct_eq
 from .constants import D_LABEL, D_MASK, HLEN
 
+if TYPE_CHECKING:
+    from .keys import PrivateKey, PublicKey
 
-def _xor(a, b):
+
+def _xor(a: bytes | bytearray, b: bytes | bytearray) -> bytes:
     return bytes(x ^ y for x, y in zip(a, b))
 
 
-def oaep_encode(message, k, label=b""):
+def oaep_encode(message: bytes, k: int, label: bytes = b"") -> bytes:
     """EME-OAEP encode ``message`` into a ``k``-byte block."""
     if len(message) > k - 2 * HLEN - 2:
         raise ValueError("message too long for OAEP")
@@ -23,7 +29,7 @@ def oaep_encode(message, k, label=b""):
     return b"\x00" + masked_seed + masked_db
 
 
-def oaep_decode(block, label=b""):
+def oaep_decode(block: bytes, label: bytes = b"") -> bytes | None:
     """Return the message, or None. All checks are folded into one flag (no early exit)."""
     first, masked_seed, masked_db = block[0], block[1:1 + HLEN], block[1 + HLEN:]
     seed = _xor(masked_seed, xof(masked_db, HLEN, D_MASK))
@@ -39,13 +45,13 @@ def oaep_decode(block, label=b""):
     return rest[index + 1:] if ok else None
 
 
-def rsa_encrypt_key(public, message, label=b""):
+def rsa_encrypt_key(public: PublicKey, message: bytes, label: bytes = b"") -> bytes:
     """Textbook RSA over an OAEP block (internal; used only to wrap a session key)."""
     block = oaep_encode(message, public.size, label)
     return pow(int.from_bytes(block, "big"), public.e, public.n).to_bytes(public.size, "big")
 
 
-def rsa_decrypt_key(private, ciphertext, label=b""):
+def rsa_decrypt_key(private: PrivateKey, ciphertext: bytes, label: bytes = b"") -> bytes | None:
     """Inverse of :func:`rsa_encrypt_key`; returns None on any failure."""
     size = private.public.size
     value = int.from_bytes(ciphertext, "big")
