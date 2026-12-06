@@ -1,4 +1,4 @@
-# Sinha v1.1.0 -- සරල සිංහලෙන් ගණිතය සහ සූත්‍ර (Basic සිට Advanced දක්වා)
+# Sinha v1.1.1 -- සරල සිංහලෙන් ගණිතය සහ සූත්‍ර (Basic සිට Advanced දක්වා)
 
 මෙම ලේඛනය `sinha` package එක ඇතුළේ Encrypt, Decrypt, Hash, MAC, KDF, Rolling Hash සහ Error Correction වැඩ කරන **සරල තර්කය (Basic)** සහ **උසස් ගණිතමය සූත්‍ර (High/Advanced Math)** ඕනෑම කෙනෙකුට පහසුවෙන් තේරෙන විදියට පැහැදිලි කරයි.
 

@@ -1,4 +1,4 @@
-"""Command-line interface for the Sinha v1.1.0 cryptographic toolkit."""
+"""Command-line interface for the Sinha v1.1.1 cryptographic toolkit."""
 
 import argparse
 import getpass

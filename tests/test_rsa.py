@@ -38,7 +38,7 @@ class RSATests(unittest.TestCase):
         cls.pub2, cls.prv2 = generate_keypair(1024, unsafe_small=True)
 
     def test_version_exports(self):
-        self.assertEqual(sinha.__version__, "1.1.0")
+        self.assertEqual(sinha.__version__, "1.1.1")
         for name in ("generate_keypair", "encrypt_pk", "decrypt_pk", "sign", "verify"):
             self.assertIn(name, sinha.__all__)
 

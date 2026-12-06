@@ -6,7 +6,7 @@ import sinha.core
 import sinha.encoding
 import sinha.hashing
 import sinha.kdf
-import sinha.rsa            # v1.1.0 public-key layer
+import sinha.rsa            # v1.1.1 public-key layer
 
 
 class PackageApiTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class PackageApiTests(unittest.TestCase):
         self.assertTrue(sinha.verify_check(fixed))
 
     def test_subpackage_exports_match_top_level(self):
-        self.assertEqual(sinha.__version__, "1.1.0")
+        self.assertEqual(sinha.__version__, "1.1.1")
         self.assertIs(sinha.core.perm, sinha.perm)
         self.assertIs(sinha.encoding.generate_key, sinha.generate_key)
         self.assertIs(sinha.kdf.derive_key, sinha.derive_key)
@@ -88,12 +88,12 @@ class PackageApiTests(unittest.TestCase):
         for name in user_facing:
             self.assertIs(getattr(sinha, name), getattr(sinha.rsa, name), msg=name)
 
-        # MIN_BITS is a name collision: v1.0.0 password floor vs v1.1.0 RSA floor.
+        # MIN_BITS is a name collision: v1.0.0 password floor vs v1.1.1 RSA floor.
         # Pin both so any future drift is caught rather than silently accepted.
         self.assertEqual(sinha.MIN_BITS, 64)          # v1.0.0 password/entropy floor
-        self.assertEqual(sinha.rsa.MIN_BITS, 2048)    # v1.1.0 RSA modulus floor
+        self.assertEqual(sinha.rsa.MIN_BITS, 2048)    # v1.1.1 RSA modulus floor
 
-        self.assertEqual(sinha.__version__, "1.1.0")
+        self.assertEqual(sinha.__version__, "1.1.1")
 
 
 if __name__ == "__main__":

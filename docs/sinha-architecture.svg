@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 840" width="1160" height="840" role="img" aria-labelledby="title desc">
-  <title id="title">Sinha v1.1.0 Package Architecture and Cryptographic Algorithms</title>
+  <title id="title">Sinha v1.1.1 Package Architecture and Cryptographic Algorithms</title>
   <desc id="desc">Diagram showing the sinha package subpackages (core, encoding, kdf, cipher, hashing), algorithm pipelines, sponge domains, and AEAD wire format.</desc>
 
   <defs>
@@ -51,7 +51,7 @@
   <rect class="bg" x="0" y="0" width="1160" height="840" />
 
   <!-- Header -->
-  <text class="title" x="36" y="44">Sinha v1.1.0 - Package Architecture &amp; Algorithms</text>
+  <text class="title" x="36" y="44">Sinha v1.1.1 - Package Architecture &amp; Algorithms</text>
   <text class="subtitle" x="36" y="66">Pure Python stdlib cryptographic research toolkit • 512-bit wide-trail SPN sponge • Sinhala 6-bit encoding</text>
 
   <!-- Tier 1: Public API Facade -->

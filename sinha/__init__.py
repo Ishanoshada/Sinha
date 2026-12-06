@@ -1,4 +1,4 @@
-"""Sinha v1.1.0 experimental cryptographic toolkit.
+"""Sinha v1.1.1 experimental cryptographic toolkit.
 
 This package is a research prototype and has not received independent
 cryptanalysis. Use a standard, reviewed cryptographic library for real secrets.
@@ -96,7 +96,7 @@ from .rsa import (
     verify,
 )
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 __all__ = [
     "ALPHABET", "DOM_HASH", "DOM_MAC", "DOM_ROLL", "HASH_LETTERS", "LABEL",
