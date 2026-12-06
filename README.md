@@ -345,6 +345,9 @@ Runnable sample applications and REST API demos are in [`examples/`](examples/RE
 - [`07_api_banking_login_workflow.py`](examples/07_api_banking_login_workflow.py): End-to-end remote auth, encrypted transfer, and statement file workflow via the API
 - [`08_rsa_public_key_and_signatures.py`](examples/08_rsa_public_key_and_signatures.py): 2048-bit RSA-OAEP hybrid encryption, RSA-PSS signatures, and `scrypt`/`sinha` private-key sealing
 - [`09_api_rsa_endpoints_demo.py`](examples/09_api_rsa_endpoints_demo.py): Full `sinha.rsa` REST API demo against [sinha.ishanoshada.com](https://sinha.ishanoshada.com/)
+- [`10_jwt_authentication_workflow.py`](examples/10_jwt_authentication_workflow.py): Local Sinhala-JWT issuance, Role-Based Access Control (RBAC), and replay-attack detection
+- [`11_api_jwt_endpoints_demo.py`](examples/11_api_jwt_endpoints_demo.py): Stateless `sinha.jwt` REST API demo (keygen, encode, decode, inspect) against [sinha.ishanoshada.com](https://sinha.ishanoshada.com/)
+
 
 ## Tests
 
