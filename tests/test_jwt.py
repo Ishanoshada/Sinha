@@ -534,7 +534,10 @@ class RecodeTests(unittest.TestCase):
     def test_recode_does_not_launder_forgeries(self):
         tok = encode({"r": "user"}, KEY, encoding="b64", now=NOW)
         h, p, t = tok.split(".")
-        forged = recode(f"{h}.{seg_encode(b'{\"r\":\"root\"}', 'b64')}.{t}", "sinhala")
+        # Extract the string to avoid backslashes inside f-string (Python < 3.12 limitation)
+        forged_payload = b'{"r":"root"}'
+        encoded_forged = seg_encode(forged_payload, "b64")
+        forged = recode(f"{h}.{encoded_forged}.{t}", "sinhala")
         with self.assertRaises(InvalidSignatureError):
             decode(forged, KEY, now=NOW, require_exp=False)
         with self.assertRaises(DecodeError):
@@ -624,7 +627,7 @@ class CliTests(unittest.TestCase):
         _, key, _ = self.run_cli("jwt", "keygen")
         with tempfile.TemporaryDirectory() as d:
             kf = os.path.join(d, "k")
-            with open(kf, "w", encoding="utf-8") as fh:  # <-- Added encoding="utf-8"
+            with open(kf, "w", encoding="utf-8") as fh:
                 fh.write(key.strip() + "\n")
             os.chmod(kf, 0o600)
             _, tok, _ = self.run_cli("jwt", "sign", "--key-file", kf, "--claims", '{"a":1}', "--ascii")
