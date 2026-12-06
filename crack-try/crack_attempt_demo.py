@@ -1,4 +1,4 @@
-"""Open Cryptanalysis Lab: Full Cracking & Attack-Attempt Walkthrough for Sinha v1.0.0.
+"""Open Cryptanalysis Lab: Full Cracking & Attack-Attempt Walkthrough for Sinha v1.1.0.
 
 This single-file script walks through how a challenger probes and attempts to
 break Sinha across five attack surfaces:

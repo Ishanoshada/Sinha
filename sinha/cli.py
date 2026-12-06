@@ -1,4 +1,4 @@
-"""Command-line interface for the Sinha v1.0.0 cryptographic toolkit."""
+"""Command-line interface for the Sinha v1.1.0 cryptographic toolkit."""
 
 import argparse
 import getpass
@@ -15,18 +15,29 @@ from . import (
     correct_check,
     crack_time,
     decrypt,
+    decrypt_pk,
     derive_key,
     encrypt,
+    encrypt_pk,
     estimate_entropy,
+    export_private,
+    export_public,
     fingerprint,
     generate_key,
+    generate_keypair,
     generate_passphrase,
+    import_private,
+    import_public,
+    key_fingerprint,
     mac_verify,
+    sign as rsa_sign,
     sinha_hash,
     sinha_mac,
+    verify as rsa_verify,
     verify_check,
     with_check,
 )
+from .rsa.keys import SCRYPT_AVAILABLE, SCRYPT_LOGN
 
 
 def _validate_path(path, label="path"):
@@ -297,6 +308,111 @@ def _cmd_kdf(args):
     return 2
 
 
+def _load_text_arg(value, label):
+    """Return ``value`` itself, or the stripped contents if it names an existing file."""
+    if value is None:
+        raise ValueError(f"--{label} is required")
+    if "\x00" not in value and os.path.isfile(value):
+        with open(value, "r", encoding="utf-8") as handle:
+            return handle.read().strip()
+    return value.strip()
+
+
+def _ensure_writable(path, force):
+    _validate_path(path, "output path")
+    if os.path.exists(path) and not force:
+        raise ValueError(f"{path} already exists (use --force to overwrite)")
+
+
+def _write_key_file(path, text, *, secret, force):
+    """Write a key file; private keys are created with mode 0600."""
+    _ensure_writable(path, force)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600 if secret else 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text + "\n")
+    os.chmod(path, 0o600 if secret else 0o644)
+
+
+def _load_private(args):
+    text = _load_text_arg(args.priv, "priv")
+    return import_private(
+        text,
+        _resolve_password(args),
+        kdf=args.kdf,
+        logn=args.logn,
+        passes=args.passes,
+        unsafe_low_cost=args.unsafe_low_cost,
+    )
+
+
+def _cmd_rsa(args):
+    if args.rsa_cmd == "keygen":
+        _ensure_writable(args.pub_out, args.force)
+        _ensure_writable(args.priv_out, args.force)
+        password = _resolve_password(args)
+        if args.prompt_password and args.password is None and not args.password_env:
+            if getpass.getpass("Confirm password: ") != password:
+                raise ValueError("Passwords do not match")
+        public, private = generate_keypair(args.bits, unsafe_small=args.unsafe_small)
+        pub_text = export_public(public, group=args.group)
+        if password is not None and (args.kdf == "sinha" or not SCRYPT_AVAILABLE):
+            print(
+                f"sealing private key with Sinha ROMix (logn={args.logn}, passes={args.passes}); "
+                "pure Python, this can take minutes (use --kdf scrypt for speed)...",
+                file=sys.stderr,
+            )
+        priv_text = export_private(
+            private,
+            password,
+            group=args.group,
+            kdf=args.kdf,
+            scrypt_logn=args.scrypt_logn,
+            logn=args.logn,
+            passes=args.passes,
+            allow_weak=args.allow_weak,
+            unsafe_low_cost=args.unsafe_low_cost,
+        )
+        # Only touch the disk once everything slow has succeeded (no half-written key pairs).
+        _write_key_file(args.pub_out, pub_text, secret=False, force=args.force)
+        _write_key_file(args.priv_out, priv_text, secret=True, force=args.force)
+        if password is None:
+            print("warning: private key stored UNENCRYPTED (use -p / --prompt-password)",
+                  file=sys.stderr)
+        print(f"public key  -> {args.pub_out}")
+        print(f"private key -> {args.priv_out}")
+        print(f"fingerprint : {key_fingerprint(public)}")
+        return 0
+    if args.rsa_cmd == "fingerprint":
+        public = import_public(_load_text_arg(args.pub, "pub"))
+        print(key_fingerprint(public, letters=args.letters, group=args.group))
+        return 0
+    if args.rsa_cmd == "encrypt":
+        public = import_public(_load_text_arg(args.pub, "pub"))
+        data = _read_input(args.text, args.file, binary=bool(args.file),
+                           force_text=args.as_text, file_binary=True)
+        _write_output(encrypt_pk(data, public, group=args.group), args.out)
+        return 0
+    if args.rsa_cmd == "decrypt":
+        token = _read_input(args.text, args.file, binary=False,
+                            force_text=args.as_text, file_binary=False)
+        plaintext = decrypt_pk(token, _load_private(args), as_str=not args.bytes)
+        _write_output(plaintext, args.out)
+        return 0
+    if args.rsa_cmd == "sign":
+        data = _read_input(args.text, args.file, binary=bool(args.file),
+                           force_text=args.as_text, file_binary=True)
+        _write_output(rsa_sign(data, _load_private(args), group=args.group), args.out)
+        return 0
+    if args.rsa_cmd == "verify":
+        public = import_public(_load_text_arg(args.pub, "pub"))
+        data = _read_input(args.text, args.file, binary=bool(args.file),
+                           force_text=args.as_text, file_binary=True)
+        ok = rsa_verify(data, _load_text_arg(args.sig, "sig"), public)
+        print(ok)
+        return 0 if ok else 1
+    return 2
+
+
 def run_smoke_test():
     """Run the built-in self-check demo."""
     print("== hash ==")
@@ -340,6 +456,19 @@ def run_smoke_test():
     except ValueError as exc:
         print(f"outside alphabet (expected): {exc}")
 
+    print("\n== rsa (public key) ==")
+    public, private = generate_keypair(2048)
+    print("fingerprint:", key_fingerprint(public))
+    token = encrypt_pk("ආයුබෝවන්", public)
+    print("pk decrypt :", decrypt_pk(token, private))
+    signature = rsa_sign("pay 100", private)
+    print("sig verify :", rsa_verify("pay 100", signature, public),
+          "| forged:", rsa_verify("pay 900", signature, public))
+    demo_pw = generate_passphrase(128)
+    sealed = export_private(private, demo_pw)
+    restored = import_private(sealed, demo_pw)
+    print("key export :", restored.d == private.d)
+
     print("\nAll functions OK ✔")
     return 0
 
@@ -359,6 +488,20 @@ def _add_credential_args(parser):
     parser.add_argument("--logn", type=int, default=MIN_LOGN, help=f"KDF log2(N) cost (default: {MIN_LOGN})")
     parser.add_argument("--passes", type=int, default=1, help="KDF passes (default: 1)")
     parser.add_argument("--unsafe-low-cost", action="store_true", help="Allow logn >= 8 (tests only)")
+
+
+def _add_password_args(parser):
+    parser.add_argument("-p", "--password", help="Password protecting the private key file")
+    parser.add_argument("--password-env", help="Read password from environment variable")
+    parser.add_argument("--prompt-password", action="store_true", help="Prompt for password interactively")
+    parser.add_argument("--kdf", choices=("auto", "scrypt", "sinha"), default="auto",
+                        help="Key-file password KDF: scrypt is fast (C), sinha is pure-Python ROMix "
+                             "(default: auto = scrypt when available; on load, detected from the file)")
+    parser.add_argument("--scrypt-logn", type=int, default=SCRYPT_LOGN,
+                        help=f"scrypt log2(N), memory = 128*2^N*8 bytes (default: {SCRYPT_LOGN} = 128 MiB)")
+    parser.add_argument("--logn", type=int, default=MIN_LOGN, help=f"Sinha KDF log2(N) cost (default: {MIN_LOGN})")
+    parser.add_argument("--passes", type=int, default=1, help="Sinha KDF passes (default: 1)")
+    parser.add_argument("--unsafe-low-cost", action="store_true", help="Allow Sinha KDF logn >= 8 (tests only)")
 
 
 def build_parser():
@@ -480,6 +623,55 @@ def build_parser():
     p_drv.add_argument("--logn", type=int, default=10, help="log2(N) blocks (default: 10)")
     p_drv.add_argument("--passes", type=int, default=1, help="Number of passes (default: 1)")
     p_drv.set_defaults(func=_cmd_kdf)
+
+    p_rsa = sub.add_parser("rsa", help="Public-key encryption and signatures (RSA-OAEP / RSA-PSS)")
+    rsa_sub = p_rsa.add_subparsers(dest="rsa_cmd", required=True)
+
+    p_rk = rsa_sub.add_parser("keygen", help="Generate a key pair into two files")
+    p_rk.add_argument("--bits", type=int, default=2048, help="Modulus bits (default: 2048)")
+    p_rk.add_argument("--unsafe-small", action="store_true", help="Allow 1024-bit keys (tests only)")
+    p_rk.add_argument("--pub-out", required=True, help="Write public key to file")
+    p_rk.add_argument("--priv-out", required=True, help="Write private key to file (mode 0600)")
+    p_rk.add_argument("--group", type=int, default=8, help="Letter group size (default: 8)")
+    p_rk.add_argument("--allow-weak", action="store_true", help="Allow weak key-file passwords")
+    p_rk.add_argument("--force", action="store_true", help="Overwrite existing key files")
+    _add_password_args(p_rk)
+    p_rk.set_defaults(func=_cmd_rsa)
+
+    p_rfp = rsa_sub.add_parser("fingerprint", help="Fingerprint of a public key")
+    p_rfp.add_argument("--pub", required=True, help="Public key string or file")
+    p_rfp.add_argument("--letters", type=int, default=16, help="Fingerprint letters (default: 16)")
+    p_rfp.add_argument("--group", type=int, default=4, help="Group size (default: 4)")
+    p_rfp.set_defaults(func=_cmd_rsa)
+
+    p_re = rsa_sub.add_parser("encrypt", help="Encrypt to a public key")
+    p_re.add_argument("--pub", required=True, help="Recipient public key string or file")
+    _add_input_args(p_re, "Plaintext string or file path (omit to read stdin or --file)", "Read input bytes from file")
+    p_re.add_argument("-o", "--out", help="Write ciphertext to file")
+    p_re.add_argument("--group", type=int, default=8, help="Output group size (default: 8)")
+    p_re.set_defaults(func=_cmd_rsa)
+
+    p_rd = rsa_sub.add_parser("decrypt", help="Decrypt with a private key")
+    p_rd.add_argument("--priv", required=True, help="Private key string or file")
+    _add_input_args(p_rd, "Ciphertext string or file path (omit to read stdin or --file)", "Read ciphertext from file")
+    p_rd.add_argument("-o", "--out", help="Write decrypted output to file")
+    p_rd.add_argument("--bytes", action="store_true", help="Output raw bytes instead of UTF-8 text")
+    _add_password_args(p_rd)
+    p_rd.set_defaults(func=_cmd_rsa)
+
+    p_rs = rsa_sub.add_parser("sign", help="Sign text or a file with a private key")
+    p_rs.add_argument("--priv", required=True, help="Private key string or file")
+    _add_input_args(p_rs, "Message string or file path (omit to read stdin or --file)", "Read message bytes from file")
+    p_rs.add_argument("-o", "--out", help="Write signature to file")
+    p_rs.add_argument("--group", type=int, default=8, help="Output group size (default: 8)")
+    _add_password_args(p_rs)
+    p_rs.set_defaults(func=_cmd_rsa)
+
+    p_rv = rsa_sub.add_parser("verify", help="Verify a signature (exit 0 if valid, 1 if not)")
+    p_rv.add_argument("--pub", required=True, help="Signer public key string or file")
+    p_rv.add_argument("--sig", required=True, help="Signature string or file")
+    _add_input_args(p_rv, "Message string or file path (omit to read stdin or --file)", "Read message bytes from file")
+    p_rv.set_defaults(func=_cmd_rsa)
 
     p_smoke = sub.add_parser("smoke", help="Run built-in smoke self-test")
     p_smoke.set_defaults(func=lambda _args: run_smoke_test())

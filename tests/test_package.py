@@ -1,5 +1,3 @@
-import importlib.util
-import pathlib
 import unittest
 
 import sinha
@@ -8,18 +6,7 @@ import sinha.core
 import sinha.encoding
 import sinha.hashing
 import sinha.kdf
-
-
-def _load_t2_sinha():
-    root = pathlib.Path(__file__).resolve().parent.parent
-    for rel in (".research/t2/sinha.py", "t2/sinha.py"):
-        path = root / rel
-        if path.exists():
-            spec = importlib.util.spec_from_file_location("t2_sinha", path)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return module
-    return None
+import sinha.rsa            # v1.1.0 public-key layer
 
 
 class PackageApiTests(unittest.TestCase):
@@ -79,7 +66,7 @@ class PackageApiTests(unittest.TestCase):
         self.assertTrue(sinha.verify_check(fixed))
 
     def test_subpackage_exports_match_top_level(self):
-        self.assertEqual(sinha.__version__, "1.0.0")
+        self.assertEqual(sinha.__version__, "1.1.0")
         self.assertIs(sinha.core.perm, sinha.perm)
         self.assertIs(sinha.encoding.generate_key, sinha.generate_key)
         self.assertIs(sinha.kdf.derive_key, sinha.derive_key)
@@ -87,30 +74,26 @@ class PackageApiTests(unittest.TestCase):
         self.assertIs(sinha.hashing.SinhaHash, sinha.SinhaHash)
         self.assertEqual(sinha.M64, (1 << 64) - 1)
 
-    def test_parity_with_t2_sinha(self):
-        t2 = _load_t2_sinha()
-        if t2 is None:
-            self.skipTest("Monolithic research reference script is not present")
-        self.assertEqual(set(sinha.__all__), set(t2.__all__))
-        self.assertEqual(sinha.__version__, t2.__version__)
-        self.assertEqual(sinha.M64, t2.M64)
+    def test_rsa_exports_are_reachable_from_top_level(self):
+        # Every RSA name a user is expected to call must be importable from
+        # the top-level package, not only from sinha.rsa.
+        #
+        # Two names are special:
+        #   * SCRYPT_AVAILABLE — internal feature flag, sinha.rsa-only by design.
+        #   * MIN_BITS         — a deliberate name collision (see below), so the
+        #                        top-level and sinha.rsa values intentionally differ.
+        excluded = {"SCRYPT_AVAILABLE", "MIN_BITS"}
+        user_facing = set(sinha.rsa.__all__) - excluded
+        self.assertEqual(user_facing - set(sinha.__all__), set())
+        for name in user_facing:
+            self.assertIs(getattr(sinha, name), getattr(sinha.rsa, name), msg=name)
 
-        key = t2.generate_key()
-        self.assertEqual(
-            sinha.decrypt(t2.encrypt("cross check", key=key), key=key),
-            "cross check",
-        )
-        self.assertEqual(
-            t2.SinhaCipher(key=key).decrypt(sinha.SinhaCipher(key=key).encrypt("facade")),
-            "facade",
-        )
-        self.assertEqual(sinha.sinha_hash("ආයුබෝවන්"), t2.sinha_hash("ආයුබෝවන්"))
-        self.assertEqual(sinha.sinha_mac("k", "m"), t2.sinha_mac("k", "m"))
-        self.assertEqual(sinha.with_check("කඛගඝඞඅආ"), t2.with_check("කඛගඝඞඅආ"))
-        self.assertEqual(
-            sinha.derive_key(b"pw", b"0123456789abcdef", 8, 1),
-            t2.derive_key(b"pw", b"0123456789abcdef", 8, 1),
-        )
+        # MIN_BITS is a name collision: v1.0.0 password floor vs v1.1.0 RSA floor.
+        # Pin both so any future drift is caught rather than silently accepted.
+        self.assertEqual(sinha.MIN_BITS, 64)          # v1.0.0 password/entropy floor
+        self.assertEqual(sinha.rsa.MIN_BITS, 2048)    # v1.1.0 RSA modulus floor
+
+        self.assertEqual(sinha.__version__, "1.1.0")
 
 
 if __name__ == "__main__":

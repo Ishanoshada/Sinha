@@ -1,4 +1,4 @@
-"""Sinha v1.0.0 experimental cryptographic toolkit.
+"""Sinha v1.1.0 experimental cryptographic toolkit.
 
 This package is a research prototype and has not received independent
 cryptanalysis. Use a standard, reviewed cryptographic library for real secrets.
@@ -80,8 +80,23 @@ from .kdf import (
     estimate_entropy,
     generate_passphrase,
 )
+from .rsa import (
+    PrivateKey,
+    PublicKey,
+    SinhaRSAError,
+    decrypt_pk,
+    encrypt_pk,
+    export_private,
+    export_public,
+    generate_keypair,
+    import_private,
+    import_public,
+    key_fingerprint,
+    sign,
+    verify,
+)
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "ALPHABET", "DOM_HASH", "DOM_MAC", "DOM_ROLL", "HASH_LETTERS", "LABEL",
@@ -93,4 +108,8 @@ __all__ = [
     "fingerprint", "generate_key", "generate_passphrase", "ginv", "gmul",
     "mac_verify", "perm", "sinha_hash", "sinha_mac", "verify_check",
     "with_check", "xof",
+    # public-key (sinha.rsa)
+    "PrivateKey", "PublicKey", "SinhaRSAError", "decrypt_pk", "encrypt_pk",
+    "export_private", "export_public", "generate_keypair", "import_private",
+    "import_public", "key_fingerprint", "sign", "verify",
 ]

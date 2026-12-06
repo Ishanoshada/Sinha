@@ -1,4 +1,4 @@
-# Sinha v1.0.0 -- Mathematical Specification & Formulas
+# Sinha v1.1.0 -- Mathematical Specification & Formulas
 
 This document provides a detailed mathematical reference for every cryptographic primitive, key-derivation routine, authenticated encryption mode, hash/MAC construction, rolling hash, and error-correcting code implemented in the `sinha` package.
 

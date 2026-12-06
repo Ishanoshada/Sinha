@@ -1,15 +1,14 @@
 # sinha
 
-**Sinha (`v1.0.0`)** is a zero-dependency, Python standard-library-only cryptographic and encoding toolkit built around a custom **512-bit wide-trail SPN (`SinhaPerm`)** and **sponge XOF**, encoding keys, ciphertexts, hashes, and MAC tags into a **64-letter Sinhala alphabet**.
+**Sinha (`v1.1.0`)** is a zero-dependency, Python standard-library-only cryptographic and encoding toolkit built around a custom **512-bit wide-trail SPN (`SinhaPerm`)** and **sponge XOF**, encoding keys, ciphertexts, hashes, and MAC tags into a **64-letter Sinhala alphabet**.
 
 ### Highlights
 
 - **Authenticated Encryption (`SinhaCipher`, `encrypt`, `decrypt`):** Duplex sponge AEAD with a 128-bit authentication tag, Padme length bucketing, and support for **Key**, **Password** (memory-hard `ROMix` KDF, 64 MiB default), and **Dual (Password + Key)** modes.
+- **Public-Key Crypto (`generate_keypair`, `encrypt_pk`, `decrypt_pk`, `sign`, `verify`):** RSA-OAEP hybrid encryption and RSA-PSS signatures built on top of the Sinha sponge (`xof()` doubles as hash and MGF on domains 11–15), with Sinhala-letter key text, checksums, and `scrypt`-sealed private keys by default.
 - **Hashing & Authentication (`SinhaHash`, `sinha_hash`, `sinha_mac`, `mac_verify`):** NFC-normalized 258-bit streaming sponge hash, 132-bit keyed MAC with constant-time verification, and 48-bit human-comparable fingerprints.
 - **Fast Search & Typo Recovery (`SinhaRoll`, `with_check`, `correct_check`):** Non-cryptographic 61-bit universal polynomial rolling hash (`SinhaRoll`) and $\text{GF}(2^6)$ single-symbol error-correcting / double-error-detecting check codes (`SinhaCheck`).
 - **Full CLI & Zero External Dependencies:** Pure Python (`>= 3.9`) with an integrated `sinha` / `python -m sinha` command-line interface.
-
-
 
 ## Install
 
@@ -71,11 +70,21 @@ sinha check correct "<typo>"
 sinha password check "MySecret123!"
 sinha kdf calibrate --seconds 2.0
 sinha kdf derive "password" "salt" --logn 10 --passes 1
+
+# RSA public-key crypto (v1.1.0)
+sinha rsa keygen  --pub-out alice.pub --priv-out alice.key -p "<passphrase>"
+sinha rsa fingerprint --pub alice.pub
+sinha rsa encrypt --pub alice.pub "ආයුබෝවන්" > msg.txt
+sinha rsa decrypt --priv alice.key -p "<passphrase>" -f msg.txt
+sinha rsa sign    --priv alice.key -p "<passphrase>" "pay 100 LKR" > sig.txt
+sinha rsa verify  --pub alice.pub --sig sig.txt "pay 100 LKR"    # exit 0 or 1
 ```
+
+> **Private-key sealing (v1.1.0):** `rsa keygen -p …` seals the key with **`hashlib.scrypt`** (128 MiB, N=2¹⁷, r=8; OWASP-recommended) by default, which takes ~0.4 s instead of minutes. Use `--kdf sinha` for the pure-Python `ROMix` KDF (much slower; requires `--logn`/`--unsafe-low-cost` on every open). Tune with `--scrypt-logn` (15–22).
 
 ## Architecture & Algorithms
 
-![Sinha v1.0.0 Architecture and Algorithms](docs/sinha-architecture.svg)
+![Sinha v1.1.0 Architecture and Algorithms](docs/sinha-architecture.svg)
 
 For full mathematical derivations, finite-field polynomials, round formulas, sponge domains, Padme bucketing, and wire layouts, see [docs/MATH_AND_FORMULAS.md](docs/MATH_AND_FORMULAS.md) (English) and [docs/MATH_AND_FORMULAS_SI.md](docs/MATH_AND_FORMULAS_SI.md) (සිංහල).
 
@@ -149,6 +158,50 @@ try:
 except ValueError as err:
     print("Tamper detected:", err)
 ```
+
+### 4. RSA Public-Key Mode (v1.1.0)
+
+A hybrid construction: a random **256-bit session key** is wrapped with **RSA-OAEP**, and the message itself is encrypted with the Sinha duplex AEAD. Signatures use **RSA-PSS**. Both OAEP and PSS use `xof()` as the hash and mask function on new domains 11–15. Raw "textbook RSA" is not exposed.
+
+```python
+from sinha import (
+    generate_keypair, export_public, export_private,
+    import_public, import_private,
+    encrypt_pk, decrypt_pk, sign, verify,
+    key_fingerprint, generate_passphrase,
+)
+
+# Generate a 2048-bit key pair (~1 s)
+public, private = generate_keypair(2048)
+
+# Export as Sinhala letters (public key + checksum; private key optionally sealed)
+pub_text  = export_public(public)
+priv_text = export_private(private, password=generate_passphrase(128))
+
+# Fingerprint for out-of-band trust
+print("Fingerprint:", key_fingerprint(public))
+
+# Hybrid encrypt / decrypt
+token = encrypt_pk("ආයුබෝවන්", public)
+print("Decrypted :", decrypt_pk(token, private))
+
+# Sign / verify (RSA-PSS)
+sig = sign("pay 100 LKR", private)
+print("Valid     :", verify("pay 100 LKR", sig, public))
+print("Forged    :", verify("pay 900 LKR", sig, public))
+
+# Round-trip a key text through import
+same = import_public(pub_text)
+print("Same key  :", key_fingerprint(same) == key_fingerprint(public))
+```
+
+**Key-file password KDF (v1.1.0):**
+
+- **Default:** `hashlib.scrypt` (C, 128 MiB, N=2¹⁷). About **0.4 s** per open on a typical laptop.
+- **Pure-Sinha option:** `--kdf sinha` (pure-Python `ROMix`; ~1–2 min per open at `logn=20`, so use it only if you specifically want the all-Sinha path).
+- **Detection on load:** auto-detected from the key file header, so no flag is needed to *open* a key. But to *re-open* a Sinha-KDF key you must pass the same `--logn` / `--unsafe-low-cost` you used to create it.
+- **Safety floor:** moduli below **1024 bits** are rejected even with `unsafe_small=True`. Damaged headers fail fast with `ValueError` (no slow guessing).
+- **Failure oracle:** every decrypt failure raises the same `SinhaRSAError`, and a bad RSA unwrap follows the same path as a bad AEAD tag.
 
 ---
 
@@ -241,6 +294,7 @@ Measured by the structural analysis suite (note: these are internal design/metri
 | **ROMix KDF & Entropy** | `MIN_LOGN = 20` (`64 MiB` floor), deterministic/salt/pass separation, heuristic entropy scoring |
 | **Encrypt / Decrypt** | Key/password/dual modes, tamper & wrong-password `ValueError`, Padme bucketing (`0/10/50B → 114B`, `100B > 50B`, `500B > 100B`) |
 | **SinhaRoll & SinhaCheck** | `0` collisions (`n=5000`, mod `2⁶¹−1`), `21` bucket spread (`<300`), `441/441` single-error corrections over `GF(2⁶)` |
+| **RSA (v1.1.0)** | 2048-bit hybrid (OAEP + Sinha AEAD) + PSS round-trip; wrong-key / tampered-ciphertext / forged-message / corrupted-key all rejected; key text length + checksum enforced; `scrypt`-sealed private keys auto-detected on load |
 
 ---
 
@@ -251,6 +305,7 @@ Measured by the structural analysis suite (note: these are internal design/metri
 - `sinha.kdf`: memory-hard ROMix derivation (`romix.py`) and password strength/passphrase helpers (`passwords.py`)
 - `sinha.cipher`: duplex AEAD wrap and Padme padding (`aead.py`), plus `encrypt`, `decrypt`, and `SinhaCipher` (`api.py`)
 - `sinha.hashing`: streaming sponge hash, MAC, and fingerprint (`sponge_hash.py`), plus `SinhaRoll` rolling hash (`rolling.py`)
+- `sinha.rsa` (**v1.1.0**): `primes.py` (Miller–Rabin, prime generation), `keys.py` (key objects, keygen, Sinhala-letter import/export, `scrypt`/Sinha password sealing), `oaep.py` / `hybrid.py` / `pss.py` (encryption and signatures), and `constants.py`
 - `sinha.cli`: command-line interface entrypoint for `sinha` and `python -m sinha`
 
 Import supported public APIs from `sinha` (or from the corresponding subpackages).
@@ -275,7 +330,7 @@ python -m pytest tests/ -v
 
 ## Open Cryptanalysis Challenge
 
-Think you can crack `SinhaPerm`, recover a key, forge a 128-bit AEAD / MAC tag, or collide `sinha_hash` faster than brute force? Please try - `Sinha` loves bold challengers until the math proves otherwise.
+Think you can crack `SinhaPerm`, recover a key, forge a 128-bit AEAD / MAC / RSA-PSS tag, or collide `sinha_hash` faster than brute force? Please try — `Sinha` loves bold challengers until the math proves otherwise.
 
 Start with the built-in attack walkthrough in [`crack-try/crack_attempt_demo.py`](crack-try/crack_attempt_demo.py):
 
@@ -285,7 +340,8 @@ python crack-try/crack_attempt_demo.py
 
 If you manage to break any part of the algorithm or spot a cryptanalytic flaw, send a short PoC or write-up to **[ishan.kodithuwakku.official@gmail.com](mailto:ishan.kodithuwakku.official@gmail.com)**.
 
+
 ## Credits
 
-- **Author:** Ishan Oshada - [ishanoshada.com](https://ishanoshada.com)
+- **Author:** Ishan Oshada — [ishanoshada.com](https://ishanoshada.com)
 - **Repository:** [github.com/ishanoshada/Sinha](https://github.com/ishanoshada/Sinha)
