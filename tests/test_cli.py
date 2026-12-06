@@ -1,12 +1,17 @@
-"""Tests for the sinha CLI commands."""
+"""Merged tests for the sinha CLI commands (core and RSA)."""
 
 import contextlib
 import io
 import os
+import sys
 import tempfile
 import unittest
 
-from sinha.cli import main
+from sinha import generate_passphrase
+from sinha.cli import main as cli_main
+from sinha.rsa import SCRYPT_AVAILABLE
+
+_POSIX = sys.platform != "win32"
 
 
 def _run_cli(args, stdin_text=None):
@@ -14,20 +19,35 @@ def _run_cli(args, stdin_text=None):
     stderr = io.StringIO()
     old_stdin = None
     if stdin_text is not None:
-        import sys
         old_stdin = sys.stdin
         sys.stdin = io.StringIO(stdin_text)
     try:
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            code = main(args)
+            code = cli_main(args)
     finally:
         if old_stdin is not None:
-            import sys
             sys.stdin = old_stdin
     return code, stdout.getvalue().strip(), stderr.getvalue().strip()
 
 
 class CliTests(unittest.TestCase):
+    def test_build_parser_and_main_help_version_errors(self):
+        import sinha.cli
+        parser = sinha.cli.build_parser()
+        self.assertEqual(parser.prog, "sinha")
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = sinha.cli.main([])
+        self.assertEqual(code, 0)
+        self.assertIn("sinha", buf.getvalue())
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            bad_code = sinha.cli.main(["hash-file", os.path.join(tempfile.gettempdir(), "no_such_sinha_file.bin")])
+        self.assertEqual(bad_code, 1)
+        self.assertIn("error:", err.getvalue())
+
     def test_keygen_and_encrypt_decrypt_key_mode(self):
         code, key, err = _run_cli(["keygen"])
         self.assertEqual(code, 0, err)
@@ -165,6 +185,56 @@ class CliTests(unittest.TestCase):
         code, smoke_out, _ = _run_cli(["smoke"])
         self.assertEqual(code, 0)
         self.assertIn("All functions OK", smoke_out)
+
+    def test_rsa_full_flow(self):
+        with tempfile.TemporaryDirectory() as d:
+            pub, prv = os.path.join(d, "a.pub"), os.path.join(d, "a.key")
+            code, out, err = _run_cli(["rsa", "keygen", "--bits", "1024", "--unsafe-small",
+                                          "--pub-out", pub, "--priv-out", prv])
+            self.assertEqual(code, 0, err)
+            self.assertIn("UNENCRYPTED", err)
+            if _POSIX:
+                self.assertEqual(os.stat(prv).st_mode & 0o777, 0o600)
+
+            code, _, err = _run_cli(["rsa", "keygen", "--bits", "1024", "--unsafe-small",
+                                        "--pub-out", pub, "--priv-out", prv])
+            self.assertEqual(code, 1)
+
+            code, token, _ = _run_cli(["rsa", "encrypt", "--pub", pub, "--text", "hello සිංහල"])
+            self.assertEqual(code, 0)
+            code, plain, _ = _run_cli(["rsa", "decrypt", "--priv", prv, "--text", token])
+            self.assertEqual((code, plain), (0, "hello සිංහල"))
+
+            code, sig, _ = _run_cli(["rsa", "sign", "--priv", prv, "--text", "msg"])
+            self.assertEqual(code, 0)
+            self.assertEqual(_run_cli(["rsa", "verify", "--pub", pub, "--sig", sig, "--text", "msg"])[:2], (0, "True"))
+            self.assertEqual(_run_cli(["rsa", "verify", "--pub", pub, "--sig", sig, "--text", "other"])[:2], (1, "False"))
+            self.assertEqual(_run_cli(["rsa", "fingerprint", "--pub", pub])[0], 0)
+
+    def _protected_rsa_flow(self, name, *extra, use=()):
+        with tempfile.TemporaryDirectory() as d:
+            pub, prv = os.path.join(d, name + ".pub"), os.path.join(d, name + ".key")
+            pw = generate_passphrase(128)
+            code, _, err = _run_cli(["rsa", "keygen", "--bits", "1024", "--unsafe-small",
+                                        "--pub-out", pub, "--priv-out", prv, "-p", pw, *extra])
+            self.assertEqual(code, 0, err)
+            self.assertNotIn("UNENCRYPTED", err)
+            code, token, _ = _run_cli(["rsa", "encrypt", "--pub", pub, "--text", "hi"])
+            code, plain, _ = _run_cli(["rsa", "decrypt", "--priv", prv, "--text", token, "-p", pw, *use])
+            self.assertEqual((code, plain), (0, "hi"))
+            code, sig, _ = _run_cli(["rsa", "sign", "--priv", prv, "--text", "m", "-p", pw, *use])
+            self.assertEqual(code, 0)
+            self.assertEqual(_run_cli(["rsa", "verify", "--pub", pub, "--sig", sig, "--text", "m"])[0], 0)
+            code, _, _ = _run_cli(["rsa", "decrypt", "--priv", prv, "--text", token, "-p", "nope", *use])
+            self.assertEqual(code, 1)
+
+    @unittest.skipUnless(SCRYPT_AVAILABLE, "hashlib.scrypt unavailable")
+    def test_protected_rsa_key_via_cli_scrypt(self):
+        self._protected_rsa_flow("s", "--scrypt-logn", "15")
+
+    def test_protected_rsa_key_via_cli_sinha_kdf(self):
+        cost = ("--kdf", "sinha", "--logn", "8", "--unsafe-low-cost")
+        self._protected_rsa_flow("k", *cost, use=cost)
 
 
 if __name__ == "__main__":

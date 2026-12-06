@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "Sinha"
-version = "1.1.2"
+version = "1.2.0"
 description = "Experimental Sinhala-encoded cryptographic toolkit"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "Proprietary" }
 authors = [{ name = "Ishan Oshada" }]
-keywords = ["cryptography", "hash", "Sinhala", "experimental"]
+keywords = ["cryptography", "hash", "Sinhala", "experimental", "jwt", "token", "aead"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -35,7 +35,8 @@ packages = [
     "sinha.kdf",
     "sinha.cipher",
     "sinha.hashing",
-    "sinha.rsa"
+    "sinha.rsa",
+    "sinha.jwt"
 ]
 
 [tool.setuptools.package-data]

@@ -1,4 +1,4 @@
-"""Command-line interface for the Sinha v1.1.1 cryptographic toolkit."""
+"""Command-line interface for the Sinha v1.2.0 cryptographic toolkit."""
 
 from __future__ import annotations
 
@@ -688,6 +688,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_rv.add_argument("--sig", required=True, help="Signature string or file")
     _add_input_args(p_rv, "Message string or file path (omit to read stdin or --file)", "Read message bytes from file")
     p_rv.set_defaults(func=_cmd_rsa)
+
+    from .jwt.cli import register as _register_jwt
+    _register_jwt(sub)
 
     p_smoke = sub.add_parser("smoke", help="Run built-in smoke self-test")
     p_smoke.set_defaults(func=lambda _args: run_smoke_test())

@@ -50,8 +50,8 @@ _RC: list[list[int]] = [
 ]
 
 
-def perm(cols: list[int]) -> list[int]:
-    """Apply the 12-round 512-bit permutation to eight 64-bit columns."""
+def perm_reference(cols: list[int]) -> list[int]:
+    """Readable reference implementation (shift/mask form); the tests compare against it."""
     for rc in _RC:
         c0, c1, c2, c3, c4, c5, c6, c7 = cols
         cols = [
@@ -75,10 +75,50 @@ def perm(cols: list[int]) -> list[int]:
     return cols
 
 
+_pack8 = struct.Struct("<8Q").pack
+_unpack8 = struct.Struct("<8Q").unpack
+
+
+def _perm_bytes(
+    b: bytes,
+    _T0: list[int] = T0, _T1: list[int] = T1, _T2: list[int] = T2, _T3: list[int] = T3,
+    _T4: list[int] = T4, _T5: list[int] = T5, _T6: list[int] = T6, _T7: list[int] = T7,
+    _RC: list[list[int]] = _RC, _pack=_pack8,
+) -> bytes:
+    """Apply the 12-round permutation to a 64-byte little-endian state.
+
+    Same function as :func:`perm_reference`, restructured for speed: the state
+    is kept as bytes so each T-table index is a plain ``b[k]`` (no shift/mask),
+    tables are bound as locals, and the 8 output columns are written unrolled.
+    (Column ``k`` XORs ``T_i[byte i of column (k+i) mod 8]`` over i = 0..7.)
+    """
+    for rc in _RC:
+        b = _pack(
+        _T0[b[0]] ^ _T1[b[9]] ^ _T2[b[18]] ^ _T3[b[27]] ^ _T4[b[36]] ^ _T5[b[45]] ^ _T6[b[54]] ^ _T7[b[63]] ^ rc[0],
+        _T0[b[8]] ^ _T1[b[17]] ^ _T2[b[26]] ^ _T3[b[35]] ^ _T4[b[44]] ^ _T5[b[53]] ^ _T6[b[62]] ^ _T7[b[7]] ^ rc[1],
+        _T0[b[16]] ^ _T1[b[25]] ^ _T2[b[34]] ^ _T3[b[43]] ^ _T4[b[52]] ^ _T5[b[61]] ^ _T6[b[6]] ^ _T7[b[15]] ^ rc[2],
+        _T0[b[24]] ^ _T1[b[33]] ^ _T2[b[42]] ^ _T3[b[51]] ^ _T4[b[60]] ^ _T5[b[5]] ^ _T6[b[14]] ^ _T7[b[23]] ^ rc[3],
+        _T0[b[32]] ^ _T1[b[41]] ^ _T2[b[50]] ^ _T3[b[59]] ^ _T4[b[4]] ^ _T5[b[13]] ^ _T6[b[22]] ^ _T7[b[31]] ^ rc[4],
+        _T0[b[40]] ^ _T1[b[49]] ^ _T2[b[58]] ^ _T3[b[3]] ^ _T4[b[12]] ^ _T5[b[21]] ^ _T6[b[30]] ^ _T7[b[39]] ^ rc[5],
+        _T0[b[48]] ^ _T1[b[57]] ^ _T2[b[2]] ^ _T3[b[11]] ^ _T4[b[20]] ^ _T5[b[29]] ^ _T6[b[38]] ^ _T7[b[47]] ^ rc[6],
+        _T0[b[56]] ^ _T1[b[1]] ^ _T2[b[10]] ^ _T3[b[19]] ^ _T4[b[28]] ^ _T5[b[37]] ^ _T6[b[46]] ^ _T7[b[55]] ^ rc[7],
+        )
+    return b
+
+
+def perm(cols: list[int]) -> list[int]:
+    """Apply the 12-round 512-bit permutation to eight 64-bit columns."""
+    return list(_unpack8(_perm_bytes(_pack8(*cols))))
+
+
 def _p(state: bytearray) -> None:
-    state[:] = struct.pack("<8Q", *perm(list(struct.unpack("<8Q", state))))
+    state[:] = _perm_bytes(bytes(state))
 
 
 def _xor_into(state: bytearray, offset: int, data: bytes | bytearray | memoryview) -> None:
-    for i, byte in enumerate(data):
-        state[offset + i] ^= byte
+    n = len(data)
+    if n:
+        end = offset + n
+        state[offset:end] = (
+            int.from_bytes(state[offset:end], "little") ^ int.from_bytes(data, "little")
+        ).to_bytes(n, "little")

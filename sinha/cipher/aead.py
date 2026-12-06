@@ -26,22 +26,25 @@ def _wrap(key: bytes, nonce: bytes, ad: bytes, data: bytes, decrypt: bool) -> tu
     state[63] ^= 1
     out = bytearray()
     full = len(data) - len(data) % RATE
+    frm = int.from_bytes
     for i in range(0, full, RATE):
         block = data[i:i + RATE]
-        keystream = state[:RATE]
-        encrypted = bytes(a ^ b for a, b in zip(block, keystream))
+        encrypted = (frm(block, "little") ^ frm(state[:RATE], "little")).to_bytes(RATE, "little")
         out += encrypted
         state[:RATE] = block if decrypt else encrypted
         _p(state)
     tail = data[full:]
     size = len(tail)
-    encrypted = bytes(a ^ b for a, b in zip(tail, state[:size]))
+    if size:
+        encrypted = (frm(tail, "little") ^ frm(state[:size], "little")).to_bytes(size, "little")
+    else:
+        encrypted = b""
     out += encrypted
     state[:size] = tail if decrypt else encrypted
     state[size] ^= 0x80
     _xor_into(state, 16, key)
     _p(state)
-    tag = bytes(a ^ b for a, b in zip(state[48:64], key[16:32]))
+    tag = (frm(state[48:64], "little") ^ frm(key[16:32], "little")).to_bytes(16, "little")
     return bytes(out), tag
 
 

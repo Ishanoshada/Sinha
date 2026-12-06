@@ -1,4 +1,4 @@
-"""Sinha v1.1.1 experimental cryptographic toolkit.
+"""Sinha v1.2.0 experimental cryptographic toolkit.
 
 This package is a research prototype and has not received independent
 cryptanalysis. Use a standard, reviewed cryptographic library for real secrets.
@@ -98,7 +98,9 @@ from .rsa import (
     verify,
 )
 
-__version__: str = "1.1.1"
+from . import jwt  # noqa: E402  (Sinhala-JWT)
+
+__version__: str = "1.2.0"
 
 __all__: list[str] = [
     "ALPHABET", "DOM_HASH", "DOM_MAC", "DOM_ROLL", "HASH_LETTERS", "LABEL",
@@ -110,6 +112,8 @@ __all__: list[str] = [
     "fingerprint", "generate_key", "generate_passphrase", "ginv", "gmul",
     "mac_verify", "perm", "sinha_hash", "sinha_mac", "verify_check",
     "with_check", "xof",
+    # Sinhala-JWT subpackage
+    "jwt",
     # public-key (sinha.rsa)
     "PrivateKey", "PublicKey", "SinhaRSAError", "decrypt_pk", "encrypt_pk",
     "export_private", "export_public", "generate_keypair", "import_private",

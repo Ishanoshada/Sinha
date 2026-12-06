@@ -1,6 +1,6 @@
 # sinha
 
-**Sinha (`v1.1.1`)** is a zero-dependency, Python standard-library-only cryptographic and encoding toolkit built around a custom **512-bit wide-trail SPN (`SinhaPerm`)** and **sponge XOF**, encoding keys, ciphertexts, hashes, and MAC tags into a **64-letter Sinhala alphabet**.
+**Sinha (`v1.2.0`)** is a zero-dependency, Python standard-library-only cryptographic and encoding toolkit built around a custom **512-bit wide-trail SPN (`SinhaPerm`)** and **sponge XOF**, encoding keys, ciphertexts, hashes, and MAC tags into a **64-letter Sinhala alphabet**.
 
 ### Highlights
 
@@ -8,6 +8,7 @@
 - **Public-Key Crypto (`generate_keypair`, `encrypt_pk`, `decrypt_pk`, `sign`, `verify`):** RSA-OAEP hybrid encryption and RSA-PSS signatures built on top of the Sinha sponge (`xof()` doubles as hash and MGF on domains 11–15), with Sinhala-letter key text, checksums, and `scrypt`-sealed private keys by default.
 - **Hashing & Authentication (`SinhaHash`, `sinha_hash`, `sinha_mac`, `mac_verify`):** NFC-normalized 258-bit streaming sponge hash, 132-bit keyed MAC with constant-time verification, and 48-bit human-comparable fingerprints.
 - **Fast Search & Typo Recovery (`SinhaRoll`, `with_check`, `correct_check`):** Non-cryptographic 61-bit universal polynomial rolling hash (`SinhaRoll`) and $\text{GF}(2^6)$ single-symbol error-correcting / double-error-detecting check codes (`SinhaCheck`).
+- **Sinhala-JWT (`sinha.jwt`):** signed (MAC), encrypted (AEAD) and nested JSON Web Tokens with key rotation, revocation and refresh-token reuse detection.
 - **Full CLI & Zero External Dependencies:** Pure Python (`>= 3.9`) with an integrated `sinha` / `python -m sinha` command-line interface.
 
 ## Install
@@ -71,7 +72,7 @@ sinha password check "MySecret123!"
 sinha kdf calibrate --seconds 2.0
 sinha kdf derive "password" "salt" --logn 10 --passes 1
 
-# RSA public-key crypto (v1.1.1)
+# RSA public-key crypto
 sinha rsa keygen  --pub-out alice.pub --priv-out alice.key -p "<passphrase>"
 sinha rsa fingerprint --pub alice.pub
 sinha rsa encrypt --pub alice.pub "ආයුබෝවන්" > msg.txt
@@ -80,11 +81,11 @@ sinha rsa sign    --priv alice.key -p "<passphrase>" "pay 100 LKR" > sig.txt
 sinha rsa verify  --pub alice.pub --sig sig.txt "pay 100 LKR"    # exit 0 or 1
 ```
 
-> **Private-key sealing (v1.1.1):** `rsa keygen -p …` seals the key with **`hashlib.scrypt`** (128 MiB, N=2¹⁷, r=8; OWASP-recommended) by default, which takes ~0.4 s instead of minutes. Use `--kdf sinha` for the pure-Python `ROMix` KDF (much slower; requires `--logn`/`--unsafe-low-cost` on every open). Tune with `--scrypt-logn` (15–22).
+> **Private-key sealing:** `rsa keygen -p …` seals the key with **`hashlib.scrypt`** (128 MiB, N=2¹⁷, r=8; OWASP-recommended) by default, which takes ~0.4 s instead of minutes. Use `--kdf sinha` for the pure-Python `ROMix` KDF (much slower; requires `--logn`/`--unsafe-low-cost` on every open). Tune with `--scrypt-logn` (15–22).
 
 ## Architecture & Algorithms
 
-![Sinha v1.1.1 Architecture and Algorithms](docs/sinha-architecture.svg)
+![Sinha Architecture and Algorithms](docs/sinha-architecture.svg)
 
 For full mathematical derivations, finite-field polynomials, round formulas, sponge domains, Padme bucketing, and wire layouts, see [docs/MATH_AND_FORMULAS.md](docs/MATH_AND_FORMULAS.md) (English) and [docs/MATH_AND_FORMULAS_SI.md](docs/MATH_AND_FORMULAS_SI.md) (සිංහල).
 
@@ -159,7 +160,7 @@ except ValueError as err:
     print("Tamper detected:", err)
 ```
 
-### 4. RSA Public-Key Mode (v1.1.1)
+### 4. RSA Public-Key Mode
 
 A hybrid construction: a random **256-bit session key** is wrapped with **RSA-OAEP**, and the message itself is encrypted with the Sinha duplex AEAD. Signatures use **RSA-PSS**. Both OAEP and PSS use `xof()` as the hash and mask function on new domains 11–15. Raw "textbook RSA" is not exposed.
 
@@ -195,7 +196,7 @@ same = import_public(pub_text)
 print("Same key  :", key_fingerprint(same) == key_fingerprint(public))
 ```
 
-**Key-file password KDF (v1.1.1):**
+**Key-file password KDF:**
 
 - **Default:** `hashlib.scrypt` (C, 128 MiB, N=2¹⁷). About **0.4 s** per open on a typical laptop.
 - **Pure-Sinha option:** `--kdf sinha` (pure-Python `ROMix`; ~1–2 min per open at `logn=20`, so use it only if you specifically want the all-Sinha path).
@@ -204,6 +205,26 @@ print("Same key  :", key_fingerprint(same) == key_fingerprint(public))
 - **Failure oracle:** every decrypt failure raises the same `SinhaRSAError`, and a bad RSA unwrap follows the same path as a bad AEAD tag.
 
 ---
+
+## Sinhala-JWT
+
+`sinha.jwt` is a zero-dependency JSON Web Token implementation signed with the Sinha **MAC** and encrypted with the Sinha **AEAD** (signed `SJWT`, encrypted `SJWE`, or nested). Tokens are Sinhala letters by default, or ASCII (`encoding="b64"`) for HTTP headers/cookies. Full guide: [docs/JWT.md](docs/JWT.md).
+
+```python
+from sinha.jwt import SinhaKey, SinhaJWT, encode, decode, KeyRing
+
+key = SinhaKey.generate()
+token = encode({"role": "admin"}, key, subject="user-42", expires_in="15m")   # signed
+print(decode(token, key))
+
+secret = encode({"ssn": "..."}, key, mode="encrypt")        # opaque payload
+nested = encode({"x": 1}, key, mode="nested", encoding="b64")
+
+jwt = SinhaJWT(key, issuer="api", audience="web")           # access/refresh, rotation,
+pair = jwt.issue_pair("user-42"); pair2 = jwt.refresh(pair.refresh)  # reuse detection
+```
+
+Highlights: key separation (MAC/AEAD sub-keys), strict canonical decoding, algorithm allow-lists, `exp` required by default, `kid` key rotation (`KeyRing`), revocation + one-time tokens, `recode` (Sinhala ↔ ASCII, no key), 3–8× faster encode/decode, and a full `sinha jwt` CLI (keygen, sign, verify, encrypt, decrypt, inspect, recode, rekey, pair).
 
 ## Hash & Hash Check
 
@@ -294,7 +315,7 @@ Measured by the structural analysis suite (note: these are internal design/metri
 | **ROMix KDF & Entropy** | `MIN_LOGN = 20` (`64 MiB` floor), deterministic/salt/pass separation, heuristic entropy scoring |
 | **Encrypt / Decrypt** | Key/password/dual modes, tamper & wrong-password `ValueError`, Padme bucketing (`0/10/50B → 114B`, `100B > 50B`, `500B > 100B`) |
 | **SinhaRoll & SinhaCheck** | `0` collisions (`n=5000`, mod `2⁶¹−1`), `21` bucket spread (`<300`), `441/441` single-error corrections over `GF(2⁶)` |
-| **RSA (v1.1.1)** | 2048-bit hybrid (OAEP + Sinha AEAD) + PSS round-trip; wrong-key / tampered-ciphertext / forged-message / corrupted-key all rejected; key text length + checksum enforced; `scrypt`-sealed private keys auto-detected on load |
+| **RSA** | 2048-bit hybrid (OAEP + Sinha AEAD) + PSS round-trip; wrong-key / tampered-ciphertext / forged-message / corrupted-key all rejected; key text length + checksum enforced; `scrypt`-sealed private keys auto-detected on load |
 
 ---
 
@@ -305,7 +326,8 @@ Measured by the structural analysis suite (note: these are internal design/metri
 - `sinha.kdf`: memory-hard ROMix derivation (`romix.py`) and password strength/passphrase helpers (`passwords.py`)
 - `sinha.cipher`: duplex AEAD wrap and Padme padding (`aead.py`), plus `encrypt`, `decrypt`, and `SinhaCipher` (`api.py`)
 - `sinha.hashing`: streaming sponge hash, MAC, and fingerprint (`sponge_hash.py`), plus `SinhaRoll` rolling hash (`rolling.py`)
-- `sinha.rsa` (**v1.1.1**): `primes.py` (Miller–Rabin, prime generation), `keys.py` (key objects, keygen, Sinhala-letter import/export, `scrypt`/Sinha password sealing), `oaep.py` / `hybrid.py` / `pss.py` (encryption and signatures), and `constants.py`
+- `sinha.rsa`: `primes.py` (Miller–Rabin, prime generation), `keys.py` (key objects, keygen, Sinhala-letter import/export, `scrypt`/Sinha password sealing), `oaep.py` / `hybrid.py` / `pss.py` (encryption and signatures), and `constants.py`
+- `sinha.jwt`: Sinhala-JWT - `tokens.py` (sign/encrypt/nested), `keys.py` (`SinhaKey`, `KeyRing`), `claims.py`, `codec.py`, `revocation.py`, `issuer.py` (`SinhaJWT`), `cli.py`
 - `sinha.cli`: command-line interface entrypoint for `sinha` and `python -m sinha`
 
 Import supported public APIs from `sinha` (or from the corresponding subpackages).
@@ -322,12 +344,12 @@ Runnable sample applications and REST API demos are in [`examples/`](examples/RE
 - [`06_api_all_endpoints_demo.py`](examples/06_api_all_endpoints_demo.py): Full REST API client calling all 27 endpoints on [sinha.ishanoshada.com](https://sinha.ishanoshada.com/)
 - [`07_api_banking_login_workflow.py`](examples/07_api_banking_login_workflow.py): End-to-end remote auth, encrypted transfer, and statement file workflow via the API
 - [`08_rsa_public_key_and_signatures.py`](examples/08_rsa_public_key_and_signatures.py): 2048-bit RSA-OAEP hybrid encryption, RSA-PSS signatures, and `scrypt`/`sinha` private-key sealing
-- [`09_api_rsa_endpoints_demo.py`](examples/09_api_rsa_endpoints_demo.py): Full `sinha.rsa` (`v1.1.1`) REST API demo against [sinha.ishanoshada.com](https://sinha.ishanoshada.com/)
+- [`09_api_rsa_endpoints_demo.py`](examples/09_api_rsa_endpoints_demo.py): Full `sinha.rsa` REST API demo against [sinha.ishanoshada.com](https://sinha.ishanoshada.com/)
 
 ## Tests
 
 ```shell
-python -m pytest tests/ -v
+python -m pytest tests/ -v      # or: python -m unittest discover tests
 ```
 
 ## Open Cryptanalysis Challenge
