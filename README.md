@@ -391,3 +391,5 @@ If you manage to break any part of the algorithm or spot a cryptanalytic flaw, s
 
 - **Author:** Ishan Oshada — [ishanoshada.com](https://ishanoshada.com)
 - **Repository:** [github.com/ishanoshada/Sinha](https://github.com/ishanoshada/Sinha)
+
+![Views](https://dynamic-repo-badges.vercel.app/svg/count/7/Repository%20Views/sinha)
