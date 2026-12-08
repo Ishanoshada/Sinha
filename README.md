@@ -85,8 +85,9 @@ sinha rsa verify  --pub alice.pub --sig sig.txt "pay 100 LKR"    # exit 0 or 1
 
 ## Architecture & Algorithms
 
+<!--
 ![Sinha Architecture and Algorithms](docs/sinha-architecture.svg)
-
+-->
 For full mathematical derivations, finite-field polynomials, round formulas, sponge domains, Padme bucketing, and wire layouts, see [docs/MATH_AND_FORMULAS.md](docs/MATH_AND_FORMULAS.md) (English) and [docs/MATH_AND_FORMULAS_SI.md](docs/MATH_AND_FORMULAS_SI.md) (සිංහල).
 
 ---
