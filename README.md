@@ -357,23 +357,29 @@ python -m pytest tests/ -v      # or: python -m unittest discover tests
 ```
 ## Companion projects
 
-`sinha` ships in three languages against the same wire format. Pick whichever
+`sinha` ships in multiple languages against the same wire format. Pick whichever
 fits your stack; they interoperate.
 
 | Project | CLI install | Library install | Source |
 |---|---|---|---|
-| **Rust** (this crate) | `cargo install sinha` | `cargo add sinha` | <https://github.com/Ishanoshada/Sinha-Rust> |
-| **Python** | `pip install Sinha` | `pip install Sinha` | <https://github.com/Ishanoshada/Sinha> |
-| **Web** | — | — | <https://github.com/Ishanoshada/Sinha-Web> |
+| **Website** | - | - | <https://sinha.ishanoshada.com> |
+| **Web app** | - | - | <https://github.com/Ishanoshada/Sinha-Web> |
+| **Python** (this package) | `pip install Sinha` | `pip install Sinha` | <https://github.com/Ishanoshada/Sinha> |
+| **Node.js** | `npm install -g @ishanoshada/sinha` | `npm install @ishanoshada/sinha` | <https://github.com/Ishanoshada/Sinha-Node> |
+| **Go** | `go install github.com/Ishanoshada/Sinha-GoLang/cmd/sinha@latest` | `go get github.com/Ishanoshada/Sinha-GoLang` | <https://github.com/Ishanoshada/Sinha-GoLang> |
+| **Rust** | `cargo install sinha` | `cargo add sinha` | <https://github.com/Ishanoshada/Sinha-Rust> |
 
-- **Rust on crates.io:** <https://crates.io/crates/sinha>
 - **Python on PyPI:** <https://pypi.org/project/Sinha/>
+- **Node.js on npm:** <https://www.npmjs.com/package/@ishanoshada/sinha>
+- **Go package docs:** <https://pkg.go.dev/github.com/Ishanoshada/Sinha-GoLang>
+- **Rust on crates.io:** <https://crates.io/crates/sinha>
 
-Interop is the whole point of the KATs: a token minted by the Python package
-verifies with this Rust crate, and vice versa (modulo the [known
-differences](#known-differences-from-the-python-package)). The web build
-targets the same wire format via WebAssembly, so it consumes and produces
-identical tokens in the browser.
+Interop is the whole point of the KATs: a token or ciphertext produced by the
+Python package verifies with the Rust, Node.js, and Go implementations, and
+vice versa (modulo the documented [known
+differences](https://github.com/Ishanoshada/Sinha-Rust#known-differences-from-the-python-package)).
+The web build targets the same wire format via WebAssembly, so it consumes and
+produces identical tokens in the browser.
 
 ## Open Cryptanalysis Challenge
 

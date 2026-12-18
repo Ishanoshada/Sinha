@@ -21,8 +21,13 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://ishanoshada.com"
+Website = "https://sinha.ishanoshada.com"
+"Web App" = "https://github.com/ishanoshada/Sinha-Web"
 Repository = "https://github.com/ishanoshada/Sinha"
 Issues = "https://github.com/ishanoshada/Sinha/issues"
+"Node.js port" = "https://github.com/Ishanoshada/Sinha-Node"
+"Go port" = "https://github.com/Ishanoshada/Sinha-GoLang"
+"Rust port" = "https://github.com/Ishanoshada/Sinha-Rust"
 
 [project.scripts]
 sinha = "sinha.cli:main"
