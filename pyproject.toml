@@ -28,6 +28,7 @@ Issues = "https://github.com/ishanoshada/Sinha/issues"
 "Node.js port" = "https://github.com/Ishanoshada/Sinha-Node"
 "Go port" = "https://github.com/Ishanoshada/Sinha-GoLang"
 "Rust port" = "https://github.com/Ishanoshada/Sinha-Rust"
+"C++ port" = "https://github.com/Ishanoshada/Sinha-C-plus-plus"
 
 [project.scripts]
 sinha = "sinha.cli:main"

@@ -368,14 +368,16 @@ fits your stack; they interoperate.
 | **Node.js** | `npm install -g @ishanoshada/sinha` | `npm install @ishanoshada/sinha` | <https://github.com/Ishanoshada/Sinha-Node> |
 | **Go** | `go install github.com/Ishanoshada/Sinha-GoLang/cmd/sinha@latest` | `go get github.com/Ishanoshada/Sinha-GoLang` | <https://github.com/Ishanoshada/Sinha-GoLang> |
 | **Rust** | `cargo install sinha` | `cargo add sinha` | <https://github.com/Ishanoshada/Sinha-Rust> |
+| **C++** | Release ZIPs (`sinha.exe` / `sinha`) | Release ZIPs (`sinha.dll` / `libsinha.so` / `libsinha.a`) | <https://github.com/Ishanoshada/Sinha-C-plus-plus> |
 
 - **Python on PyPI:** <https://pypi.org/project/Sinha/>
 - **Node.js on npm:** <https://www.npmjs.com/package/@ishanoshada/sinha>
 - **Go package docs:** <https://pkg.go.dev/github.com/Ishanoshada/Sinha-GoLang>
 - **Rust on crates.io:** <https://crates.io/crates/sinha>
+- **C++ releases:** <https://github.com/Ishanoshada/Sinha-C-plus-plus/releases/latest>
 
 Interop is the whole point of the KATs: a token or ciphertext produced by the
-Python package verifies with the Rust, Node.js, and Go implementations, and
+Python package verifies with the Rust, Node.js, Go, and C++ implementations, and
 vice versa (modulo the documented [known
 differences](https://github.com/Ishanoshada/Sinha-Rust#known-differences-from-the-python-package)).
 The web build targets the same wire format via WebAssembly, so it consumes and
